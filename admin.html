@@ -4922,7 +4922,12 @@ function renderReservations() {
                                 'style="width:76px;padding:5px 8px;border:1.5px solid var(--border);border-radius:6px;font-family:inherit;font-size:0.82rem;outline:none">' +
                             '<button onclick="setReservationRoomNumber(\'' + esc(r.id) + '\')" ' +
                                 'style="background:var(--green);color:#fff;border:none;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.78rem;font-weight:700;white-space:nowrap">Set</button>' +
-                          '</div>') +
+                          '</div>' +
+                          (r.roomNumber
+                            ? '<div style="margin-top:4px"><span class="badge-avail no">&#x1F6CF;&#xFE0F; Occupied</span></div>' +
+                              '<button onclick="checkOutReservationRoom(\'' + esc(r.id) + '\')" ' +
+                                  'style="margin-top:4px;background:var(--danger);color:#fff;border:none;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:0.74rem;font-weight:700;white-space:nowrap">&#x1F6AA; Check Out</button>'
+                            : '')) +
                 '</td>' +
                 '<td>Advance: Rs.' + (r.deposit || 0) + '<br><strong>Total: Rs.' + r.total + '</strong></td>' +
                 '<td>' +
@@ -8961,32 +8966,60 @@ function printReservationBill(reservationId) {
         }
     }
 
-    /* Printing the room bill is the natural checkout moment. If the
-       balance is already fully settled, this print IS the final
-       departure bill — mark the room checked out / available right
-       away with no extra prompt, so it shows up immediately in the
-       Reservations dashboard. If money is still owed, a bill print is
-       more likely an interim total shown mid-stay, so ask instead of
-       assuming the guest is leaving. */
-    if (r.roomNumber && !r.checkedOut) {
-        var doCheckout = isSettled
-            ? true
-            : confirm('Balance is not fully paid yet. Mark Room ' + r.roomNumber + ' as checked out and available now anyway?');
-
-        if (doCheckout) {
-            r.checkedOut   = true;
-            r.checkedOutAt = new Date().toISOString();
-            saveData('taaza_reservations', list);
-            auditLog('UPDATE', 'Reservation', 'Room ' + r.roomNumber + ' checked out for ' + (r.fullName || r.id) + ' — now available');
-            renderReservations();
-            showBanner('&#x2705; Room ' + r.roomNumber + ' is now available.');
-        }
-    }
+    /* Printing the room folio does NOT check the guest out. Staff often
+       print an interim bill mid-stay so the guest can see a running
+       total, and a guest who hasn't paid or physically left is still in
+       the room — freeing it here risks handing an occupied room to a
+       new booking (double-booking). Room occupancy changes ONLY through
+       an explicit Check Out action (checkOutReservationRoom), so the
+       status stays "Occupied" until actual checkout. */
+    renderReservations();
 }
 
-/* Reverts a room from "Available" back to occupied — e.g. staff printed
-   the bill and marked checkout by mistake while the guest is still
-   staying. */
+/* Explicit guest checkout — the ONLY thing that turns a room from
+   Occupied back to Available. Kept deliberately separate from
+   printReservationBill: printing a folio (routinely done mid-stay so a
+   guest can see a running total) must never change room occupancy, or a
+   room still holding a guest gets freed for a new booking. If money is
+   still owed this warns but still lets staff proceed (e.g. the guest is
+   settling up at the front desk on their way out). Undo with
+   reopenReservationRoom ("Guest still here?"). */
+function checkOutReservationRoom(id) {
+    var list = getData('taaza_reservations');
+    var r = list.find(function(x) { return x.id === id; });
+    if (!r) return;
+    if (!r.roomNumber) { alert('No room number is assigned to this reservation yet.'); return; }
+    if (r.checkedOut)  { showBanner('Room ' + r.roomNumber + ' is already checked out.'); return; }
+
+    var balance = _getBalanceDue(r);
+    var msg = balance > 0
+        ? 'Balance of Rs. ' + balance.toLocaleString() + ' is still outstanding for ' + (r.fullName || r.id) + '.\n\nCheck Room ' + r.roomNumber + ' out anyway and mark it available?'
+        : 'Check Room ' + r.roomNumber + ' out for ' + (r.fullName || r.id) + ' and mark it available?';
+    if (!confirm(msg)) return;
+
+    r.checkedOut   = true;
+    r.checkedOutAt = new Date().toISOString();
+    r.checkedOutBy = currentStaffName || 'Admin';
+    saveData('taaza_reservations', list);
+
+    /* When nothing is owed, sweep the room's still-open food orders and
+       swim tickets through settlement — the same tidy-up that used to
+       run inside printReservationBill's checkout path. */
+    if (balance <= 0) {
+        _markRoomOrdersServed(r.roomNumber);
+        _markRoomSwimTicketsPaid(r.roomNumber);
+        if (typeof renderDailySales === 'function' && document.getElementById('salesDate')) renderDailySales();
+    }
+
+    auditLog('UPDATE', 'Reservation', 'Room ' + r.roomNumber + ' checked out for ' + (r.fullName || r.id) +
+        (balance > 0 ? ' with Rs. ' + balance.toLocaleString() + ' still outstanding' : '') + ' — now available');
+    renderReservations();
+    if (typeof updateStats === 'function') updateStats();
+    showBanner('&#x2705; Room ' + r.roomNumber + ' is now available.');
+}
+
+/* Reverts a room from "Available" back to occupied — e.g. staff checked
+   a guest out by mistake while the guest is still staying. */
 function reopenReservationRoom(id) {
     var list = getData('taaza_reservations');
     var r = list.find(function(x) { return x.id === id; });
@@ -11365,6 +11398,25 @@ function clearAllAttendance() {
 function _seedLedgerAccounts() {
     var accounts = getData(LEDGER_KEY);
     var changed = false;
+
+    /* Guard against fabricating a short "starter" account list over a
+       real one that just hasn't finished syncing in yet. If any ledger
+       transaction points at an account id this list doesn't recognize,
+       the account list itself — not the transactions — is the side
+       that's out of date (most likely: this page load's fetch of
+       taaza_ledger_transactions landed before taaza_ledger_accounts
+       did). Seeding fresh accounts here and saving would push that
+       incomplete list up as if a user had edited it, permanently
+       overwriting the real one once it arrives. Bail out and simply
+       return what's here for now — the real list, and its render,
+       follow within moments once its own fetch resolves. */
+    var knownIds = {};
+    accounts.forEach(function(a) { knownIds[a.id] = true; });
+    var hasOrphanTxn = getData(LEDGER_TXN_KEY).some(function(t) { return t.accountId && !knownIds[t.accountId]; });
+    if (hasOrphanTxn) {
+        console.warn('[Taaza] Ledger: transactions reference accounts not in the current list — skipping auto-seed so it does not overwrite a still-loading account list.');
+        return accounts;
+    }
 
     getStaff().forEach(function(st) {
         var existing = accounts.find(function(a) { return a.linkedStaffId === st.id; });

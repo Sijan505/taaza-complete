@@ -446,12 +446,31 @@
     // device is a fine tradeoff for that.
     var RESYNC_GUARD_MS = 8000;
 
+    // _syncInProgress must stay true for the KEY_RENDER call too, not
+    // just the localStorage write. A render (e.g. renderLedgerAccounts)
+    // can itself call saveData(), which goes through the patched
+    // Storage.prototype.setItem below — if _syncInProgress had already
+    // been cleared, that write looks like a genuine local edit and gets
+    // pushed straight up to Supabase, overwriting whatever real data
+    // was about to arrive in a still-pending fetch for that same key.
+    // This is exactly how a fresh page load could destroy the Staff &
+    // Owner Ledger: taaza_ledger_transactions arriving (and rendering)
+    // before taaza_ledger_accounts had hydrated made the ledger's
+    // auto-seed function fabricate a short placeholder account list and
+    // sync it up as if a user had edited it, clobbering the real one —
+    // and marked it as this key's "last local write", so the real
+    // accounts payload landing moments later was discarded by the
+    // RESYNC_GUARD_MS check above. Wrapped in try/finally so a render
+    // that throws can't leave _syncInProgress stuck true forever.
     function applyLocal(key, value) {
       if (Date.now() - (_lastLocalWriteAt[key] || 0) < RESYNC_GUARD_MS) return;
       _syncInProgress = true;
-      _origSetItem.call(localStorage, key, value);
-      _syncInProgress = false;
-      if (KEY_RENDER[key]) KEY_RENDER[key]();
+      try {
+        _origSetItem.call(localStorage, key, value);
+        if (KEY_RENDER[key]) KEY_RENDER[key]();
+      } finally {
+        _syncInProgress = false;
+      }
     }
 
     // Sync admin-only key to taaza_sync/{key}
