@@ -8679,12 +8679,12 @@ function _markRoomSwimTicketsPaid(roomNumber) {
     if (changedTickets && typeof renderSwimTickets === 'function') renderSwimTickets();
 }
 
-/* Room Orders no longer has Mark Preparing/Mark Served buttons — a room's
-   food orders are billed through the reservation's own balance, not paid
-   per-order the way a Dine-in table is, so there's nothing productive
-   for staff to click mid-stay. But "served" is still the ONLY thing that
-   deducts stock and logs an order's own Daily Sales line (updateQrOrderStatus),
-   so something has to reach it eventually. Mirrors how completePayment
+/* A room's food orders are billed through the reservation's own balance,
+   not paid per-order the way a Dine-in table is. Staff can mark an order
+   served by hand (markRoomOrderServed), but if they never do, "served" is
+   still the ONLY thing that deducts stock and logs an order's own Daily
+   Sales line (updateQrOrderStatus), so something has to reach it
+   eventually. Mirrors how completePayment
    auto-flips a table's orders to served the moment its bill is paid: here,
    the moment this room's balance reads settled (markBalancePaid, or the
    isSettled branch of printReservationBill), sweep every pending/preparing
@@ -12937,14 +12937,15 @@ function renderRoomOrders() {
     }
 
     listEl.innerHTML = sorted.map(function(o) {
-        /* No Mark Preparing/Mark Served buttons here — a room's food orders
-           bill through the reservation's own balance rather than being
-           settled per order, so there's no staff action needed mid-stay.
-           "served" (which triggers stock deduction and this order's own
-           Daily Sales line) now happens automatically via
-           _markRoomOrdersServed once the room's balance is settled, the
-           same moment completePayment already does the equivalent for a
-           Dine-in table. This is a status feed, not an action list. */
+        /* "served" (which triggers stock deduction and this order's own
+           Daily Sales line) happens automatically via _markRoomOrdersServed
+           once the room's balance is settled. Staff can also mark an
+           unserved order served by hand at any time — e.g. later, if they
+           forgot right after delivering it. Both go through
+           updateQrOrderStatus, which guards against double stock/sales. */
+        var serveBtn = (o.status === 'pending' || o.status === 'preparing')
+            ? '<button onclick="markRoomOrderServed(\'' + o.id + '\')" style="background:var(--green);color:#fff;border:none;padding:7px 12px;border-radius:6px;cursor:pointer;font-family:inherit;font-size:0.82rem;font-weight:600">&#x2705; Mark as Served</button>'
+            : '';
         var statusBadge;
         if (o.status === 'pending') {
             statusBadge = '<span style="background:var(--warning-bg);color:var(--warning);border:1px solid var(--warning-border);padding:3px 10px;border-radius:20px;font-size:0.75rem;font-weight:700">&#x23F3; PENDING</span>';
@@ -12985,6 +12986,7 @@ function renderRoomOrders() {
                     '<div style="font-size:0.72rem;color:var(--mid);margin-top:2px">Order ID: ' + o.id + '</div>' +
                 '</div>' +
                 '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+                    serveBtn +
                     '<button onclick="viewOrderBill(\'' + o.id + '\')" style="background:none;border:1.5px solid var(--accent);color:var(--accent);padding:6px 12px;border-radius:6px;cursor:pointer;font-family:inherit;font-size:0.82rem;font-weight:600">&#x1F4C4; View Bill</button>' +
                     '<button onclick="deleteQrOrder(\'' + o.id + '\')" style="background:none;border:1.5px solid var(--line);color:var(--ink-soft);padding:6px 12px;border-radius:6px;cursor:pointer;font-family:inherit;font-size:0.82rem;font-weight:600">&#x1F5D1; Delete</button>' +
                 '</div>' +
@@ -12992,6 +12994,11 @@ function renderRoomOrders() {
             '<div style="font-size:0.75rem;color:var(--info);margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)">&#x1F6CF;&#xFE0F; Room service order &mdash; deliver to Room ' + o.roomNum + '.</div>' +
         '</div>';
     }).join('');
+}
+
+function markRoomOrderServed(id) {
+    if (!confirm('Mark this room order as served?')) return;
+    updateQrOrderStatus(id, 'served');
 }
 
 function printRoomSwimTicket() {
