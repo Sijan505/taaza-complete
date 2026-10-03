@@ -473,8 +473,130 @@
       }
     }
 
-    // Sync admin-only key to taaza_sync/{key}
-    function syncAdminKey(key, data) {
+    // Sync admin-only key to taaza_sync/{key}.
+    //
+    // Arrays of id'd items (menu items, delivery foods, staff, stock, ...)
+    // are NOT pushed as a whole-array overwrite any more. A whole-array
+    // write let any device holding a stale or empty local copy wipe out
+    // everything other devices had added — that is how the entire Menu
+    // Items list (every manually added item) was replaced by the default
+    // seed menu on 2026-10-03. Instead we diff this write against the
+    // previous local array (added/changed ids, removed ids) and replay only
+    // those changes onto the CURRENT server array, so a device can only
+    // ever change the items it actually touched.
+    function _isIdArray(a) {
+      return Array.isArray(a) && a.every(function (x) { return x && typeof x === 'object' && x.id != null; });
+    }
+
+    function _diffById(prev, next) {
+      var prevMap = {};
+      prev.forEach(function (x) { prevMap[String(x.id)] = JSON.stringify(x); });
+      var upserts = [], nextIds = {};
+      next.forEach(function (x) {
+        var id = String(x.id);
+        nextIds[id] = true;
+        if (prevMap[id] !== JSON.stringify(x)) upserts.push(x);
+      });
+      var removes = Object.keys(prevMap).filter(function (id) { return !nextIds[id]; });
+      return { upserts: upserts, removes: removes };
+    }
+
+    function _applyDiff(base, ops) {
+      var removed = {};
+      ops.removes.forEach(function (id) { removed[id] = true; });
+      var up = {};
+      ops.upserts.forEach(function (x) { up[String(x.id)] = x; });
+      var out = [], seen = {};
+      base.forEach(function (x) {
+        var id = x && x.id != null ? String(x.id) : null;
+        if (id && removed[id]) return;
+        if (id && up[id]) { out.push(up[id]); seen[id] = true; return; }
+        out.push(x);
+      });
+      ops.upserts.forEach(function (x) { if (!seen[String(x.id)]) out.push(x); });
+      return out;
+    }
+
+    // Pending diffs survive reloads/offline so a failed merge is retried
+    // as a merge — never re-sent as a whole array.
+    var PENDING_OPS_KEY = 'taaza_sync_pending_ops';
+    function _readPendingOps() {
+      try { return JSON.parse(localStorage.getItem(PENDING_OPS_KEY) || '[]') || []; } catch (e) { return []; }
+    }
+    function _writePendingOps(list) {
+      try { _origSetItem.call(localStorage, PENDING_OPS_KEY, JSON.stringify(list)); } catch (e) {}
+    }
+
+    // Read the server row, apply the diff, and write back only if nobody
+    // else wrote in between (updated_at compare-and-swap); retry otherwise.
+    function _mergeIntoServer(key, ops, attempt) {
+      attempt = attempt || 0;
+      return db.from('taaza_sync').select('data,updated_at').eq('key', key).maybeSingle().then(function (res) {
+        if (res.error) throw res.error;
+        var row = res.data;
+        var base = !row || !row.data ? []
+          : Array.isArray(row.data) ? row.data
+          : Object.values(row.data); // old {"0":..} corruption — keep the items
+        var merged = _applyDiff(base, ops);
+        var q = row
+          ? db.from('taaza_sync').update({ data: merged, updated_at: nowIso() })
+              .eq('key', key).eq('updated_at', row.updated_at).select('key')
+          : db.from('taaza_sync').insert({ key: key, data: merged, updated_at: nowIso() }).select('key');
+        return q.then(function (w) {
+          if (w.error && !(row === null && w.error.code === '23505')) throw w.error;
+          if (w.error || !w.data || !w.data.length) {
+            if (attempt >= 5) throw new Error('merge conflict retries exhausted');
+            return _mergeIntoServer(key, ops, attempt + 1);
+          }
+          // Mirror the merged server state locally so this device also
+          // picks up other devices' items it was missing.
+          _syncInProgress = true;
+          try {
+            _origSetItem.call(localStorage, key, JSON.stringify(merged));
+            if (KEY_RENDER[key]) KEY_RENDER[key]();
+          } finally { _syncInProgress = false; }
+        });
+      });
+    }
+
+    var _mergeChain = Promise.resolve();
+    function _queueMerge(key, ops) {
+      _mergeChain = _mergeChain.then(function () {
+        return _mergeIntoServer(key, ops).catch(function (e) {
+          console.error('[Taaza] Supabase merge error, will retry:', key, e);
+          var list = _readPendingOps();
+          list.push({ key: key, ops: ops, queuedAt: Date.now() });
+          _writePendingOps(list);
+        });
+      });
+      return _mergeChain;
+    }
+
+    var _flushingOps = false;
+    function _flushPendingOps() {
+      if (_flushingOps) return;
+      var list = _readPendingOps();
+      if (!list.length) return;
+      _flushingOps = true;
+      _writePendingOps([]);
+      list.reduce(function (p, it) {
+        return p.then(function () { return _queueMerge(it.key, it.ops); });
+      }, Promise.resolve()).then(function () { _flushingOps = false; });
+    }
+    window.addEventListener('online', _flushPendingOps);
+    setInterval(_flushPendingOps, 15000);
+    setTimeout(_flushPendingOps, 3000);
+
+    function syncAdminKey(key, data, prevRaw) {
+      var prev = null;
+      try { prev = prevRaw ? JSON.parse(prevRaw) : []; } catch (e) { prev = null; }
+      if (_isIdArray(data) && _isIdArray(prev)) {
+        var ops = _diffById(prev, data);
+        if (!ops.upserts.length && !ops.removes.length) return;
+        _queueMerge(key, ops);
+        return;
+      }
+      // Non-id-keyed values (settings objects, etc.) keep the old behavior.
       safeSet('taaza_sync', key, data);
     }
 
@@ -505,7 +627,8 @@
 
     // Patch localStorage.setItem to auto-sync on admin writes
     Storage.prototype.setItem = function (key, value) {
-      var prevRaw = (this === window.localStorage && !_syncInProgress && COLLECTION_KEYS.indexOf(key) !== -1)
+      var prevRaw = (this === window.localStorage && !_syncInProgress &&
+                     (COLLECTION_KEYS.indexOf(key) !== -1 || ADMIN_SYNC_KEYS.indexOf(key) !== -1))
         ? this.getItem(key) : null;
       _origSetItem.call(this, key, value);
       if (this !== window.localStorage || _syncInProgress) return;
@@ -513,7 +636,7 @@
         var data = JSON.parse(value);
         if (ADMIN_SYNC_KEYS.indexOf(key) !== -1) {
           _markLocalWrite(key);
-          syncAdminKey(key, data);
+          syncAdminKey(key, data, prevRaw);
         } else if (COLLECTION_KEYS.indexOf(key) !== -1) {
           _markLocalWrite(key);
           syncCollectionKey(key, data, prevRaw);

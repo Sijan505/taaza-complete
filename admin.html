@@ -4031,7 +4031,24 @@ function uid() {
     return Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
 
+/* Never auto-seeds the default menus when Supabase is configured. An empty
+   local menu on a new/cleared browser only means "not hydrated yet", not
+   "no menu" — and doLogin() runs after supabase-sync.js has patched
+   setItem, so seeding here pushed the default NEPALI_MENU/NEPALI_DELIVERY
+   arrays straight up to taaza_sync, overwriting the real menus (all custom
+   items lost), and marked them as a fresh local write so the real data
+   arriving moments later was discarded by RESYNC_GUARD_MS. The Supabase
+   copy is the source of truth; supabase-sync.js fills these keys on load. */
+function _supabaseConfigured() {
+    var cfg = window.TAAZA_SUPABASE_CONFIG;
+    if (cfg) return cfg.url !== 'REPLACE_WITH_YOUR_SUPABASE_URL';
+    // config script loads at the bottom of the page — not parsed yet
+    return !!document.querySelector('script[src*="supabase-config.js"]') ||
+           document.readyState === 'loading';
+}
+
 function seedNepaliData() {
+    if (_supabaseConfigured()) return;
     var menuExisting     = JSON.parse(localStorage.getItem(MENU_KEY)     || '[]');
     var deliveryExisting = JSON.parse(localStorage.getItem(DELIVERY_KEY) || '[]');
     if (!menuExisting.length) {
@@ -13458,6 +13475,6 @@ checkAuth();
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase-config.js?v=2"></script>
-<script src="js/supabase-sync.js?v=3"></script>
+<script src="js/supabase-sync.js?v=4"></script>
 </body>
 </html>
