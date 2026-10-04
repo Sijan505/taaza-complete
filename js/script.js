@@ -295,7 +295,7 @@ function handleBookingSearch(event) {
         loyaltyDisc:  loyaltyDisc,
         total: total,
         deposit: deposit,
-        contactPhone: '+977 9742864405',
+        contactPhone: '+977 9845520272',
         contactEmail: 'tamanganish421@gmail.com'
     };
 
@@ -740,7 +740,7 @@ function handleContactForm(event) {
     if (name && email && subject && message) {
         var btn = event.target.querySelector('[type="submit"]');
         if (btn) { btn.disabled = true; btn.textContent = 'Opening WhatsApp…'; }
-        var whatsappNumber = '9779742864405';
+        var whatsappNumber = '9779845520272';
         var whatsappMessage = 'Hello Taaza Resort, my name is ' + name + '.\n\nSubject: ' + subject + '\n\nMessage: ' + message + '\n\nEmail: ' + email;
         window.open('https://wa.me/' + whatsappNumber + '?text=' + encodeURIComponent(whatsappMessage), '_blank');
         event.target.reset();
@@ -933,7 +933,7 @@ function _sendEmailJS(booking, settings) {
                 booking_status: booking.status            || 'Confirmed',
                 package_name:   booking.package ? booking.package.name : 'No Package',
                 resort_name:    settings.resortName    || 'Taaza Resort',
-                resort_phone:   settings.resortPhone   || '+977 9742864405',
+                resort_phone:   settings.resortPhone   || '+977 9845520272',
                 resort_email:   settings.resortEmail   || 'tamanganish421@gmail.com',
                 resort_address: 'Bharatpur-5, Narayanpur, Chitwan, Nepal'
             };
@@ -1008,7 +1008,7 @@ function _buildWhatsAppUrl(booking, settings) {
         '✅ Status: Advance Paid\n' +
         (booking.package ? '🎁 Package: ' + booking.package.name + '\n' : '') +
         '\nFor queries:\n' +
-        '📞 ' + (settings.resortPhone || '+977 9742864405') + '\n' +
+        '📞 ' + (settings.resortPhone || '+977 9845520272') + '\n' +
         '📧 ' + (settings.resortEmail || 'tamanganish421@gmail.com') + '\n\n' +
         'Thank you for choosing Taaza Resort! 🙏';
     return 'https://wa.me/' + raw + '?text=' + encodeURIComponent(msg);

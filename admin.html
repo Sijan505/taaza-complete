@@ -3012,7 +3012,7 @@
                         </div>
                         <div>
                             <label>Resort Phone</label>
-                            <input type="tel" id="settResortPhone" placeholder="+977 9742864405">
+                            <input type="tel" id="settResortPhone" placeholder="+977 9845520272">
                         </div>
                         <div class="gfg-full">
                             <label>Resort Email</label>
@@ -5769,7 +5769,7 @@ function printOrderBill(orderId) {
             '<p>Estimated Delivery: <strong>' + (order.maxDelivery || 30) + '&ndash;' + ((order.maxDelivery || 30) + 10) + ' minutes</strong></p>' +
             '<p style="margin-top:8px">' + (order.paymentMethod.includes('Online') ? 'Your payment has been processed. Thank you!' : 'Please keep Rs. ' + order.grand + ' ready for the delivery agent.') + '</p>' +
             '<p>Thank you for ordering from Taaza Resort!</p>' +
-            '<p>Queries? Call us: +977 9742864405</p>' +
+            '<p>Queries? Call us: +977 9845520272</p>' +
             '<p style="margin-top:10px;font-size:0.75rem;color:#bbb">PAN No: 608568546 &nbsp;|&nbsp; This is a computer-generated receipt.</p>' +
         '</div>';
     _printReceipt('Bill — Taaza Resort', receiptHtml, _releasePrintLock);
@@ -6797,7 +6797,7 @@ function _buildTableReceiptHtml(tableNum, order, totals) {
         '</div>' +
         '<div class="receipt-footer">' +
             '<p>Thank you for dining at Taaza Resort!</p>' +
-            '<p>+977 9742864405 &nbsp;|&nbsp; tamanganish421@gmail.com</p>' +
+            '<p>+977 9845520272 &nbsp;|&nbsp; tamanganish421@gmail.com</p>' +
             '<p style="margin-top:8px;font-size:0.72rem;color:#bbb">PAN No: 608568546 &nbsp;|&nbsp; This is a computer-generated bill.</p>' +
         '</div>';
 }
@@ -7355,7 +7355,7 @@ function _buildOutsideReceiptHtml(order) {
         '</div>' +
         '<div class="receipt-footer">' +
             '<p>Thank you for visiting Taaza Resort!</p>' +
-            '<p>+977 9742864405 &nbsp;|&nbsp; tamanganish421@gmail.com</p>' +
+            '<p>+977 9845520272 &nbsp;|&nbsp; tamanganish421@gmail.com</p>' +
             '<p style="margin-top:8px;font-size:0.72rem;color:#bbb">PAN No: 608568546 &nbsp;|&nbsp; This is a computer-generated bill.</p>' +
         '</div>';
 }
@@ -8085,7 +8085,7 @@ function _buildSwimReceiptHtml(t) {
         '<div class="receipt-footer">' +
             (totalQty > 0 ? '<p style="font-weight:bold;font-size:0.9rem;color:#333">Valid for same day only</p>' : '') +
             '<p>Enjoy your time at Taaza Resort!</p>' +
-            '<p>+977 9742864405 &nbsp;|&nbsp; tamanganish421@gmail.com</p>' +
+            '<p>+977 9845520272 &nbsp;|&nbsp; tamanganish421@gmail.com</p>' +
             '<p style="margin-top:8px;font-size:0.72rem;color:#bbb">PAN No: 608568546 &nbsp;|&nbsp; This is a computer-generated ticket.</p>' +
         '</div>';
 }
@@ -8918,7 +8918,7 @@ function _buildReservationBillHtml(r) {
         '<div class="receipt-footer">' +
             '<p>Status: <strong>' + displayStatus + '</strong></p>' +
             '<p>Thank you for choosing Taaza Resort!</p>' +
-            '<p>+977 9742864405 &nbsp;|&nbsp; tamanganish421@gmail.com</p>' +
+            '<p>+977 9845520272 &nbsp;|&nbsp; tamanganish421@gmail.com</p>' +
             '<p style="margin-top:8px;font-size:0.72rem;color:#bbb">PAN No: 608568546 &nbsp;|&nbsp; This is a computer-generated invoice.</p>' +
         '</div>';
 
@@ -9166,7 +9166,7 @@ function _buildSaleReceiptHtml(sale) {
         '</div>' +
         '<div class="receipt-footer">' +
             '<p>Thank you for choosing Taaza Resort!</p>' +
-            '<p>+977 9742864405 &nbsp;|&nbsp; tamanganish421@gmail.com</p>' +
+            '<p>+977 9845520272 &nbsp;|&nbsp; tamanganish421@gmail.com</p>' +
             '<p style="margin-top:8px;font-size:0.72rem;color:#bbb">PAN No: 608568546 &nbsp;|&nbsp; This is a computer-generated bill.</p>' +
         '</div>';
 }
@@ -9220,7 +9220,7 @@ function _buildReservationReceiptHtml(booking) {
         '<div class="receipt-footer">' +
             '<p style="font-weight:bold;font-size:0.9rem;color:#333">PAID IN FULL</p>' +
             '<p>Thank you for staying at Taaza Resort!</p>' +
-            '<p>+977 9742864405 &nbsp;|&nbsp; tamanganish421@gmail.com</p>' +
+            '<p>+977 9845520272 &nbsp;|&nbsp; tamanganish421@gmail.com</p>' +
             '<p style="margin-top:8px;font-size:0.72rem;color:#bbb">PAN No: 608568546 &nbsp;|&nbsp; This is a computer-generated bill.</p>' +
         '</div>';
 }
@@ -10750,7 +10750,7 @@ function printAuditReport() {
             '<h2>Taaza Resort</h2>' +
             '<div class="sub" style="font-size:1rem;font-weight:bold;color:#333">ANNUAL AUDIT REPORT</div>' +
             '<div class="sub">Bharatpur-5, Narayanpur, Chitwan, Nepal</div>' +
-            '<div class="sub">PAN No: 608568546 &nbsp;|&nbsp; +977 9742864405</div>' +
+            '<div class="sub">PAN No: 608568546 &nbsp;|&nbsp; +977 9845520272</div>' +
             '<div class="sub">Report Period: ' + periodLabel + '</div>' +
             '<div class="sub">Generated: ' + nowStr + '</div>' +
         '</div>' +
@@ -11987,7 +11987,7 @@ function loadNotifSettings() {
     _val('settServiceId',   s.emailServiceId  || '');
     _val('settTemplateId',  s.emailTemplateId || '');
     _val('settResortName',  s.resortName      || 'Taaza Resort');
-    _val('settResortPhone', s.resortPhone     || '+977 9742864405');
+    _val('settResortPhone', s.resortPhone     || '+977 9845520272');
     _val('settResortEmail', s.resortEmail     || 'tamanganish421@gmail.com');
 }
 
@@ -11999,7 +11999,7 @@ function saveNotifSettings(showBannerMsg) {
         emailServiceId:  _valGet('settServiceId').trim(),
         emailTemplateId: _valGet('settTemplateId').trim(),
         resortName:      _valGet('settResortName').trim()  || 'Taaza Resort',
-        resortPhone:     _valGet('settResortPhone').trim() || '+977 9742864405',
+        resortPhone:     _valGet('settResortPhone').trim() || '+977 9845520272',
         resortEmail:     _valGet('settResortEmail').trim() || 'tamanganish421@gmail.com'
     };
     localStorage.setItem(NOTIF_SETTINGS_KEY_ADMIN, JSON.stringify(s));
@@ -12036,7 +12036,7 @@ function sendTestEmail() {
             booking_status: 'Confirmed',
             package_name:   'No Package',
             resort_name:    s.resortName    || 'Taaza Resort',
-            resort_phone:   s.resortPhone   || '+977 9742864405',
+            resort_phone:   s.resortPhone   || '+977 9845520272',
             resort_email:   s.resortEmail   || 'tamanganish421@gmail.com',
             resort_address: 'Bharatpur-5, Narayanpur, Chitwan, Nepal'
         }).then(function() {
@@ -13086,7 +13086,7 @@ function printRoomSwimTicket() {
         '<div class="receipt-footer">' +
             '<p style="font-weight:bold;font-size:0.9rem;color:#333">Valid for same day only</p>' +
             '<p>Enjoy your swim at Taaza Resort!</p>' +
-            '<p>+977 9742864405 &nbsp;|&nbsp; tamanganish421@gmail.com</p>' +
+            '<p>+977 9845520272 &nbsp;|&nbsp; tamanganish421@gmail.com</p>' +
             '<p style="margin-top:8px;font-size:0.72rem;color:#bbb">PAN No: 608568546 &nbsp;|&nbsp; This is a computer-generated ticket.</p>' +
         '</div>';
 
