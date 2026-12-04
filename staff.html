@@ -578,7 +578,8 @@ function renderOrderHeader() {
     if (s) {
       extra = '<details class="billbox"><summary><span>' + (s === 'billing' ? '🧾 Bill printed' : '🧾 On the bill') + ' · ' + itemCount(tb.items) + ' items</span><span>' + rs(tableTotal(tb)) + ' ▾</span></summary><ul>' +
         (tb.items || []).map(function (i) { return '<li><span>' + i.qty + '× ' + esc(i.name) + '</span><span>' + rs(i.price * i.qty) + '</span></li>'; }).join('') +
-        '</ul></details>';
+        '</ul></details>' +
+        '<button class="bill-edit" style="margin-top:8px;background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.25)" onclick="openEditTable(' + target.num + ')">✏️ Edit order · change items, discount</button>';
     } else {
       extra = '<div class="billbox">✨ Table is free — your first order opens the bill.</div>';
     }
@@ -839,9 +840,31 @@ function renderBillsList() {
   var el = $('billsList'); if (!el) return;
   if (billsLoading && !bills.length) { el.innerHTML = '<div class="empty"><span class="spin"></span></div>'; return; }
   var list = bills.slice().sort(function (a, b) { return new Date(b.createdAt || 0) - new Date(a.createdAt || 0); });
-  if (!list.length) { el.innerHTML = '<div class="empty">No dine-in bills on this day.</div>'; return; }
+
+  /* Open (not yet paid) table bills — running orders and printed-but-unpaid
+     bills. They live in taaza_tables, not Daily Sales, so only "today". */
+  var open = [];
+  if (billsDate === localDate()) for (var n = 1; n <= TAAZA_TABLE_COUNT; n++) if (tableStatus(tables[n])) open.push(n);
+  var html = '';
+  if (open.length) {
+    html += '<div class="sec-h" style="margin-top:4px">Open tables · not paid yet</div>' + open.map(function (n) {
+      var tb = tables[n], printed = tableStatus(tb) === 'billing';
+      return '<div class="bill-c" style="border-left-color:' + (printed ? 'var(--amber)' : 'var(--gold)') + '">' +
+        '<div class="o-h"><b>🍽️ Table ' + n + '</b><span class="pill ' + (printed ? 'st-pending' : 'st-preparing') + '">' + (printed ? 'Bill printed' : 'Running') + '</span>' +
+          (tb.openedAt ? '<time>' + clock(tb.openedAt) + ' · ' + ago(tb.openedAt) + '</time>' : '') + '</div>' +
+        '<div class="o-items">' + ((tb.items || []).map(function (i) { return i.qty + '× ' + esc(i.name); }).join(' · ') || 'No items yet') + '</div>' +
+        '<div class="o-f"><span>' + (tb.billNum ? '#' + esc(tb.billNum) : 'Not billed yet') + (tb.guestName ? ' · ' + esc(tb.guestName) : '') +
+          (tb.editedBy ? ' · edited by ' + esc(tb.editedBy) : '') + '</span><b>' + rs(tableTotal(tb)) + '</b></div>' +
+        '<button class="bill-edit" onclick="openEditTable(' + n + ')">✏️ Edit order</button>' +
+      '</div>';
+    }).join('');
+  }
+  if (!list.length) {
+    el.innerHTML = html + '<div class="empty">' + (open.length ? 'No paid dine-in bills yet today.' : 'No dine-in bills on this day.') + '</div>';
+    return;
+  }
   var paid = list.filter(function (b) { return (b.paymentStatus || 'Paid') !== 'Refunded'; });
-  var html = '<div class="stats" style="grid-template-columns:1fr 1fr">' +
+  html += (open.length ? '<div class="sec-h">Paid bills</div>' : '') + '<div class="stats" style="grid-template-columns:1fr 1fr">' +
     '<div class="stat"><b>' + list.length + '</b><span>Bills</span></div>' +
     '<div class="stat"><b>' + rs(paid.reduce(function (s, b) { return s + (Number(b.grand) || 0); }, 0)) + '</b><span>Total</span></div></div>';
   html += list.map(function (b) {
@@ -863,10 +886,25 @@ function openEditBill(id) {
   if (!b) { toast('Bill not found.', 'alert'); return; }
   if (b.paymentStatus === 'Refunded') { toast('This bill has been refunded and can no longer be edited.', 'alert', 3500); return; }
   edit = {
-    id: b.id, rec: b,
+    kind: 'sale', id: b.id, rec: b,
     items: (b.items || []).map(function (i) { return Object.assign({}, i); }),
     orig:  (b.items || []).map(function (i) { return Object.assign({}, i); }),
     discount: Number(b.discount) || 0, q: '', saving: false
+  };
+  renderEditSheet();
+}
+/* Open table bill (running, or printed but not paid) — the same fields
+   admin's table panel edits: items, discount and service charge %. */
+function openEditTable(num) {
+  var tb = tables[num];
+  if (!tableStatus(tb)) { toast('Table ' + num + ' has no open order.', 'alert'); return; }
+  edit = {
+    kind: 'table', num: num, rec: tb, billNum: tb.billNum || null, openedAt: tb.openedAt || null,
+    items: (tb.items || []).map(function (i) { return Object.assign({}, i); }),
+    orig:  (tb.items || []).map(function (i) { return Object.assign({}, i); }),
+    discount: Number(tb.discount) || 0, origDiscount: Number(tb.discount) || 0,
+    taxPercent: Number(tb.taxPercent) || 0, origTaxPercent: Number(tb.taxPercent) || 0,
+    q: '', saving: false
   };
   renderEditSheet();
 }
@@ -874,12 +912,15 @@ function closeEditBill() {
   if (edit && edit.saving) return;
   edit = null; closeSheet();
 }
-/* Identical to saveEditBillChanges() in admin.html. */
+/* Sale: identical to saveEditBillChanges() in admin.html.
+   Table: identical to admin's _tableTotal(). */
 function editTotals(rec) {
   var sub = edit.items.reduce(function (t, i) { return t + i.price * i.qty; }, 0);
   var discount = Math.min(sub, Number(edit.discount) || 0);
   var taxable = sub - discount;
-  var taxAmt = Number(rec.taxPercent) > 0 ? Math.round(taxable * (Number(rec.taxPercent) / 100)) : (Number(rec.taxAmt) || 0);
+  var taxAmt = edit.kind === 'table'
+    ? Math.round(taxable * ((Number(edit.taxPercent) || 0) / 100))
+    : Number(rec.taxPercent) > 0 ? Math.round(taxable * (Number(rec.taxPercent) / 100)) : (Number(rec.taxAmt) || 0);
   return { sub: sub, discount: discount, taxAmt: taxAmt, grand: taxable + taxAmt };
 }
 function renderEditSheet() {
@@ -891,17 +932,27 @@ function renderEditSheet() {
       '<span class="pr">' + rs(it.price * it.qty) + '</span>' +
       '<button class="eb-x" onclick="ebRemove(' + idx + ')" aria-label="Remove ' + esc(it.name) + '">✕</button></div>';
   }).join('') : '<div class="empty" style="padding:16px">No items on this bill — add some above.</div>';
-  $('sheetHost').innerHTML = '<div class="scrim" onclick="closeEditBill()"></div><div class="sheet" id="sheet"><div class="grab"></div>' +
-    '<h3>🧾 Edit Bill — ' + esc(r.billNum || r.orderNum || r.id) + '</h3>' +
-    '<div class="eb-meta">Table ' + esc(r.tableNum != null ? r.tableNum : '—') + (r.guestName ? ' · ' + esc(r.guestName) : '') +
-      (r.time ? ' · ' + esc(r.time) : '') + '</div>' +
+  var head;
+  if (edit.kind === 'table') {
+    var printed = tableStatus(r) === 'billing';
+    head = '<h3>✏️ Edit order — Table ' + edit.num + '</h3>' +
+      '<div class="eb-meta">' + (printed ? '🧾 Bill printed, not paid' + (r.billNum ? ' · #' + esc(r.billNum) : '') : '🍳 Running order · not billed yet') +
+        (r.guestName ? ' · ' + esc(r.guestName) : '') + '</div>' +
+      (printed ? '<div class="eb-meta" style="color:#9a5b00;background:var(--amber-bg);padding:8px 12px;border-radius:12px;margin:0 0 12px">⚠️ The printed bill will be out of date — reprint it from the admin panel after saving.</div>' : '');
+  } else {
+    head = '<h3>🧾 Edit Bill — ' + esc(r.billNum || r.orderNum || r.id) + '</h3>' +
+      '<div class="eb-meta">✅ Paid · Table ' + esc(r.tableNum != null ? r.tableNum : '—') + (r.guestName ? ' · ' + esc(r.guestName) : '') +
+        (r.time ? ' · ' + esc(r.time) : '') + '</div>';
+  }
+  $('sheetHost').innerHTML = '<div class="scrim" onclick="closeEditBill()"></div><div class="sheet" id="ebSheet"><div class="grab"></div>' +
+    head +
     '<div class="list">' +
       '<input id="ebq" class="eb-search" type="search" placeholder="🔍 Add item — type a name…" value="' + esc(edit.q) + '" oninput="ebSearch(this.value)" autocomplete="off">' +
       '<div class="eb-hits" id="ebHits"></div>' +
       lines +
     '</div>' +
     '<div id="ebTot"></div>' +
-    '<div class="eb-btns"><button class="btn-gold" onclick="saveEditBill()"' + (edit.saving ? ' disabled' : '') + '>' +
+    '<div class="eb-btns"><button class="btn-gold" onclick="' + (edit.kind === 'table' ? 'saveEditTable()' : 'saveEditBill()') + '"' + (edit.saving ? ' disabled' : '') + '>' +
       (edit.saving ? '<span class="spin"></span> Saving…' : '✅ Save changes') + '</button>' +
       '<button class="eb-cancel" onclick="closeEditBill()">Cancel</button></div></div>';
   renderEditHits();
@@ -909,9 +960,10 @@ function renderEditSheet() {
 }
 function renderEditTotals() {
   var el = $('ebTot'); if (!el || !edit) return;
-  var t = editTotals(edit.rec), pct = Number(edit.rec.taxPercent) || 0;
-  var focused = document.activeElement && document.activeElement.id === 'ebDisc';
-  if (focused) {   /* typing in the discount box: refresh numbers only, keep the input */
+  var isTable = edit.kind === 'table';
+  var t = editTotals(edit.rec), pct = isTable ? edit.taxPercent : (Number(edit.rec.taxPercent) || 0);
+  var ae = document.activeElement;
+  if (ae && (ae.id === 'ebDisc' || ae.id === 'ebPct') && $('ebGrand')) {   /* typing: refresh numbers only, keep the input */
     $('ebSub').textContent = rs(t.sub);
     if ($('ebTax')) $('ebTax').textContent = rs(t.taxAmt);
     $('ebGrand').textContent = rs(t.grand);
@@ -920,7 +972,10 @@ function renderEditTotals() {
   el.innerHTML =
     '<div class="eb-row" style="margin-top:6px"><span>Subtotal</span><b id="ebSub">' + rs(t.sub) + '</b></div>' +
     '<div class="eb-row"><span>Discount (Rs.)</span><input id="ebDisc" type="number" inputmode="numeric" min="0" value="' + (edit.discount || 0) + '" oninput="ebDiscount(this.value)"></div>' +
-    (t.taxAmt ? '<div class="eb-row"><span>Service charge' + (pct > 0 ? ' (' + pct + '%)' : '') + '</span><b id="ebTax">' + rs(t.taxAmt) + '</b></div>' : '') +
+    (isTable
+      ? '<div class="eb-row"><span>Service charge (%)</span><input id="ebPct" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="' + (edit.taxPercent || 0) + '" oninput="ebPct(this.value)"></div>' +
+        '<div class="eb-row"><span>Service charge</span><b id="ebTax">' + rs(t.taxAmt) + '</b></div>'
+      : (t.taxAmt ? '<div class="eb-row"><span>Service charge' + (pct > 0 ? ' (' + pct + '%)' : '') + '</span><b id="ebTax">' + rs(t.taxAmt) + '</b></div>' : '')) +
     '<div class="tot"><span style="color:var(--ink-2);font-weight:600">New total · ' + itemCount(edit.items) + ' items</span><b id="ebGrand">' + rs(t.grand) + '</b></div>';
 }
 function renderEditHits() {
@@ -949,6 +1004,68 @@ function ebQty(idx, d) {
 }
 function ebRemove(idx) { edit.items.splice(idx, 1); vibrate(12); renderEditSheet(); }
 function ebDiscount(v) { edit.discount = Math.max(0, parseInt(v || '0', 10) || 0); renderEditTotals(); }
+function ebPct(v) { edit.taxPercent = Math.max(0, Number(v) || 0); renderEditTotals(); }
+
+/* Save an open table bill. Applies only what was changed here (per-item
+   quantity delta, and discount / service charge if touched) on top of
+   the freshest copy, so items a guest or another waiter added to the
+   same table meanwhile are kept, not overwritten. Works offline through
+   the outbox, same as sending an order. Stock isn't touched: an open
+   table hasn't deducted any yet (admin does that on Complete Payment). */
+function saveEditTable() {
+  if (!edit || edit.saving || edit.kind !== 'table') return;
+  if (!edit.items.length) { toast('A bill must have at least one item — cancel the order from the admin panel if the table should be cleared.', 'alert', 4500); return; }
+  edit.saving = true; renderEditSheet();
+  var e = edit, num = e.num;
+
+  freshTable(num).then(function (tb) {
+    var gone = !tb || !tableStatus(tb) ||
+      (e.billNum && tb.billNum && tb.billNum !== e.billNum) ||
+      (e.openedAt && tb.openedAt && tb.openedAt !== e.openedAt);
+    if (gone) {
+      edit = null; closeSheet();
+      toast('Table ' + num + ' was paid or cleared meanwhile — your changes were not saved.', 'alert', 5000);
+      return;
+    }
+    var oldQ = {}, newQ = {};
+    e.orig.forEach(function (i) { oldQ[i.name] = (oldQ[i.name] || 0) + (i.qty || 0); });
+    e.items.forEach(function (i) { newQ[i.name] = (newQ[i.name] || 0) + (i.qty || 0); });
+    tb.items = (tb.items || []).slice();
+    Object.keys(Object.assign({}, oldQ, newQ)).forEach(function (name) {
+      var delta = (newQ[name] || 0) - (oldQ[name] || 0);
+      if (!delta) return;
+      var ex = tb.items.find(function (i) { return i.name === name; });
+      if (ex) {
+        ex.qty += delta;
+        if (ex.qty <= 0) tb.items = tb.items.filter(function (i) { return i !== ex; });
+      } else if (delta > 0) {
+        var src = e.items.find(function (i) { return i.name === name; });
+        tb.items.push({ name: src.name, price: src.price, emoji: src.emoji || '🍽️', qty: delta, note: src.note || '' });
+      }
+    });
+    if (!tb.items.length) {
+      e.saving = false; renderEditSheet();
+      toast('Those changes would leave the bill empty — the table changed meanwhile. Check the items and try again.', 'alert', 4500);
+      return;
+    }
+    if (e.discount !== e.origDiscount) tb.discount = e.discount;
+    if (e.taxPercent !== e.origTaxPercent) tb.taxPercent = e.taxPercent;
+    tb.editedAt = new Date().toISOString();
+    tb.editedBy = me.name;
+    tables[num] = tb; cacheTables();
+    return dbSave('taaza_tables', String(num), tb).then(function () {
+      edit = null; closeSheet();
+      rerender();
+      vibrate([30, 60, 30]);
+      toast('✅ Table ' + num + ' updated — total <b>' + rs(tableTotal(tb)) + '</b>' + (navigator.onLine ? '' : ' (will sync when online)') +
+        (tableStatus(tb) === 'billing' ? '<br>Reprint the bill from the admin panel.' : ''), '', 4000);
+    });
+  }).catch(function (err) {
+    console.error(err);
+    if (edit === e) { e.saving = false; renderEditSheet(); }
+    toast('⚠️ Could not save. Check the connection and try again.', 'alert', 4000);
+  });
+}
 
 /* Same two-way reconcile as admin.html's _syncStockDelta /
    _applyStockChange / _matchStockRow, applied to the taaza_stock list. */
