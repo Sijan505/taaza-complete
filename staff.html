@@ -311,7 +311,7 @@ var myOrderIds = {};
 var seenOrderIds = null;
 var unseenLive = 0;
 var route = 'tables';
-var mode = 'tables';            /* tables | rooms (home segmented control) */
+var mode = 'tables';            /* tables | rooms | counter (home segmented control) */
 var target = null;              /* {kind:'table'|'room', num} */
 var cart = [];                  /* [{name, price, emoji, qty}] */
 var cartNote = '';
@@ -453,8 +453,8 @@ function connect() {
         if (p.new.key === 'taaza_menu_items') setMenu(p.new.data);
         if (p.new.key === OUT_KEY && billsDate) {
           /* a very large row can arrive without its data — re-read it then */
-          if (Array.isArray(p.new.data)) { setCounterAll(p.new.data); if (route === 'bills' && billsKind === 'counter') renderBillsList(); }
-          else if (route === 'bills' && billsKind === 'counter') loadCounter();
+          if (Array.isArray(p.new.data)) { setCounterAll(p.new.data); refreshCounterView(); }
+          else if (counterOnScreen()) loadCounter();
         }
         if (p.new.key === 'taaza_dinein_settings') settings = Object.assign({ taxPercent: 0 }, p.new.data || {});
       })
@@ -525,12 +525,13 @@ function go(r) {
   route = r;
   if (r === 'live') { unseenLive = 0; updateBadge(); }
   if (location.hash !== '#' + r) history.replaceState(null, '', '#' + r);
-  document.querySelectorAll('.nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.go === r || (r === 'order' && b.dataset.go === (target && target.kind === 'counter' ? 'bills' : 'tables')) || (r === 'booking' && b.dataset.go === 'rooms')); });
+  document.querySelectorAll('.nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.go === r || (r === 'order' && b.dataset.go === ((target && target.back) || 'tables')) || (r === 'booking' && b.dataset.go === 'rooms')); });
   window.scrollTo(0, 0);
   render();
 }
 function rerender() {
-  if (route === 'tables' || route === 'live') render();
+  if (route === 'tables' && mode === 'counter') renderCounterList();   /* keeps an open Edit Bill sheet */
+  else if (route === 'tables' || route === 'live') render();
   else if (route === 'order') renderOrderHeader();
   else if (route === 'bills') renderBillsList();   /* never closes an open Edit Bill sheet */
   else if (route === 'rooms') renderRoomsBody();   /* never closes an open booking sheet */
@@ -570,8 +571,17 @@ function renderTables() {
   var greet = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening';
   $('topbar').innerHTML = topbar(greet + ', ' + me.name, 'Taaza Resort', {
     extra: '<div class="seg"><button class="' + (mode === 'tables' ? 'on' : '') + '" onclick="setMode(\'tables\')">🍽️ Tables</button>' +
-           '<button class="' + (mode === 'rooms' ? 'on' : '') + '" onclick="setMode(\'rooms\')">🛏️ Rooms</button></div>'
+           '<button class="' + (mode === 'rooms' ? 'on' : '') + '" onclick="setMode(\'rooms\')">🛏️ Rooms</button>' +
+           '<button class="' + (mode === 'counter' ? 'on' : '') + '" onclick="setMode(\'counter\')">🛒 Counter</button></div>'
   });
+  if (mode === 'counter') {
+    /* Today's counter sales, same list as Bills → Counter. */
+    if (billsDate !== localDate()) { billsDate = localDate(); counterOrders = []; }
+    $('view').innerHTML = '<div id="billsList"></div>';
+    renderCounterList();
+    loadCounter();
+    return;
+  }
 
   var html = '<div class="stats">' +
     '<div class="stat"><b>' + (TAAZA_TABLE_COUNT - occupied - billing) + '</b><span>Free</span></div>' +
@@ -620,7 +630,7 @@ function openTarget(kind, num) {
   if (target && (target.kind !== kind || target.num !== num) && cart.length &&
       !confirm('You have items for ' + targetLabel() + ' not sent yet. Discard them?')) return;
   if (!target || target.kind !== kind || target.num !== num) { cart = []; cartNote = ''; counterForm = { guestName: '', note: '', discount: 0 }; }
-  target = { kind: kind, num: num };
+  target = { kind: kind, num: num, back: kind === 'counter' && route === 'bills' ? 'bills' : 'tables' };
   searchQ = ''; activeCat = null;
   route = 'order';
   history.replaceState(null, '', '#order');
@@ -630,7 +640,7 @@ function openTarget(kind, num) {
 function targetLabel() { return !target ? '' : target.kind === 'counter' ? 'Counter sale' : (target.kind === 'room' ? 'Room ' : 'Table ') + target.num; }
 function leaveOrder() {
   if (cart.length && !confirm('Items not saved yet. Leave and discard them?')) return;
-  var back = target && target.kind === 'counter' ? 'bills' : 'tables';
+  var back = (target && target.back) || 'tables';
   cart = []; cartNote = '';
   go(back);
 }
@@ -1258,6 +1268,9 @@ function saveEditBill() {
    row with id = billNum, type 'outside'.
    ================================================================= */
 var OUT_KEY = 'taaza_outside_orders';
+/* Counter list is shown on Bills → Counter and on the home screen's Counter tab. */
+function counterOnScreen() { return (route === 'bills' && billsKind === 'counter') || (route === 'tables' && mode === 'counter'); }
+function refreshCounterView() { if (counterOnScreen()) renderCounterList(); }
 function newOutId() {
   var d = new Date(), abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = '', buf = crypto.getRandomValues(new Uint8Array(4));
   for (var i = 0; i < 4; i++) r += abc[buf[i] % abc.length];
@@ -1287,18 +1300,18 @@ function fetchOutside() {
 function loadCounter() {
   if (!sbc || !billsDate) return;
   var want = billsDate;
-  counterLoading = true; if (route === 'bills') renderBillsList();
+  counterLoading = true; refreshCounterView();
   fetchOutside().then(function (arr) {
     if (want !== billsDate) return;
     counterLoading = false;
     setCounterAll(arr);
-    if (route === 'bills') renderBillsList();
+    refreshCounterView();
   }).catch(function (err) {
     if (want !== billsDate) return;
     counterLoading = false;
     console.error(err);
     toast('⚠️ Could not load counter sales. Check the connection.', 'alert', 3500);
-    if (route === 'bills') renderBillsList();
+    refreshCounterView();
   });
 }
 /* Written straight to the database, never through the retry outbox: a
@@ -1445,9 +1458,11 @@ function saveCounterSale(billNow) {
     closeSheet();
     vibrate([30, 60, 30]);
     toast('✅ Counter sale <b>' + esc(rec.billNum) + '</b> saved · ' + rs(rec.total) + (billNow ? ' · billed' : ' · not billed yet'), '', 3500);
-    billsKind = 'counter'; billsDate = localDate();
+    var back = target.back || 'tables';
+    if (back === 'bills') billsKind = 'counter'; else mode = 'counter';
+    billsDate = localDate();
     upsertCounter(rec.id, rec);
-    go('bills');
+    go(back);
   }).catch(function (err) {
     console.error(err);
     sending = false; renderCounterSheet();
@@ -1467,11 +1482,11 @@ function markCounterBilled(id) {
     var all = res[0];
     var idx = all.findIndex(function (x) { return x && String(x.billNum) === String(id); });
     var o = idx >= 0 ? all[idx] : null;
-    if (!o) { counterOrders = counterOrders.filter(function (x) { return String(x.id) !== String(id); }); renderBillsList(); toast('This order no longer exists — it may have been deleted on the web.', 'alert', 4500); return; }
+    if (!o) { counterOrders = counterOrders.filter(function (x) { return String(x.id) !== String(id); }); refreshCounterView(); toast('This order no longer exists — it may have been deleted on the web.', 'alert', 4500); return; }
     var sale = counterSalesRow(o, res[1].data && res[1].data.data);
     o.printed = true; o.billedBy = me.name; o.billedAt = new Date().toISOString();
     return dbSave('taaza_daily_sales', String(id), sale).then(function () { return saveOutside(all); }).then(function () {
-      upsertCounter(id, o); renderBillsList();
+      upsertCounter(id, o); refreshCounterView();
       vibrate([30, 60, 30]);
       toast('🧾 ' + esc(o.billNum) + ' billed · ' + rs(o.total) + ' added to Daily Sales', '', 3500);
     });
@@ -1539,7 +1554,7 @@ function saveEditCounter() {
     return Promise.all(steps).then(function () {
       upsertCounter(id, o);
       edit = null; closeSheet();
-      renderBillsList();
+      refreshCounterView();
       vibrate([30, 60, 30]);
       toast('✅ Bill updated — new total <b>' + rs(o.total) + '</b>' + (o.printed ? '<br>Daily Sales updated. Reprint from the admin panel if the guest needs a paper bill.' : ''), '', 4500);
     });
@@ -2426,7 +2441,7 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
 window.addEventListener('online', function () { refreshAll(); if (me) rerender(); });
 window.addEventListener('offline', function () { if (me) rerender(); });
 document.addEventListener('visibilitychange', function () { if (!document.hidden && me) { refreshAll(); rerender(); } });
-setInterval(function () { if (me && !document.hidden && (route === 'live' || route === 'tables')) render(); }, 60000);  /* keep "x min ago" fresh */
+setInterval(function () { if (me && !document.hidden && (route === 'live' || (route === 'tables' && mode !== 'counter'))) render(); }, 60000);  /* keep "x min ago" fresh */
 
 if (restoreLogin()) startApp();
 </script>
