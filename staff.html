@@ -326,6 +326,10 @@ var reservations = {};          /* id -> reservation (taaza_reservations, all) *
 var resLoaded = false;
 var bk = null;                  /* booking form state (route 'booking') */
 var stay = null;                /* open booking detail: {id, ex, busy, loading} */
+var billsKind = 'dine';         /* Bills tab: 'dine' | 'counter' */
+var counterOrders = [];         /* taaza_outside_orders rows for billsDate */
+var counterLoading = false;
+var counterForm = { guestName: '', note: '', discount: 0 };   /* new counter sale sheet */
 
 /* ---------------- helpers ---------------- */
 function $(id) { return document.getElementById(id); }
@@ -444,6 +448,11 @@ function connect() {
         else upsertBill(p.new.id, p.new.data);
         if (route === 'bills') renderBillsList();
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'taaza_outside_orders' }, function (p) {
+        if (p.eventType === 'DELETE') counterOrders = counterOrders.filter(function (o) { return String(o.id) !== String(p.old.id); });
+        else upsertCounter(p.new.id, p.new.data);
+        if (route === 'bills') renderBillsList();
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'taaza_sync' }, function (p) {
         if (!p.new) return;
         if (p.new.key === 'taaza_menu_items') setMenu(p.new.data);
@@ -516,7 +525,7 @@ function go(r) {
   route = r;
   if (r === 'live') { unseenLive = 0; updateBadge(); }
   if (location.hash !== '#' + r) history.replaceState(null, '', '#' + r);
-  document.querySelectorAll('.nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.go === r || (r === 'order' && b.dataset.go === 'tables') || (r === 'booking' && b.dataset.go === 'rooms')); });
+  document.querySelectorAll('.nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.go === r || (r === 'order' && b.dataset.go === (target && target.kind === 'counter' ? 'bills' : 'tables')) || (r === 'booking' && b.dataset.go === 'rooms')); });
   window.scrollTo(0, 0);
   render();
 }
@@ -610,7 +619,7 @@ function openTarget(kind, num) {
   }
   if (target && (target.kind !== kind || target.num !== num) && cart.length &&
       !confirm('You have items for ' + targetLabel() + ' not sent yet. Discard them?')) return;
-  if (!target || target.kind !== kind || target.num !== num) { cart = []; cartNote = ''; }
+  if (!target || target.kind !== kind || target.num !== num) { cart = []; cartNote = ''; counterForm = { guestName: '', note: '', discount: 0 }; }
   target = { kind: kind, num: num };
   searchQ = ''; activeCat = null;
   route = 'order';
@@ -618,11 +627,12 @@ function openTarget(kind, num) {
   window.scrollTo(0, 0);
   render();
 }
-function targetLabel() { return target ? (target.kind === 'room' ? 'Room ' : 'Table ') + target.num : ''; }
+function targetLabel() { return !target ? '' : target.kind === 'counter' ? 'Counter sale' : (target.kind === 'room' ? 'Room ' : 'Table ') + target.num; }
 function leaveOrder() {
-  if (cart.length && !confirm('Items not sent yet. Leave and discard them?')) return;
+  if (cart.length && !confirm('Items not saved yet. Leave and discard them?')) return;
+  var back = target && target.kind === 'counter' ? 'bills' : 'tables';
   cart = []; cartNote = '';
-  go('tables');
+  go(back);
 }
 
 function availableMenu() {
@@ -647,6 +657,8 @@ function renderOrderHeader() {
     } else {
       extra = '<div class="billbox">✨ Table is free — your first order opens the bill.</div>';
     }
+  } else if (target.kind === 'counter') {
+    extra = '<div class="billbox">🛒 Walk-in / takeaway sale · paid at the counter, not on a table or room bill</div>';
   } else {
     var ro = orders.filter(function (o) { return o.type === 'room' && Number(o.roomNum) === target.num; });
     var gs = roomState(target.num);
@@ -654,7 +666,7 @@ function renderOrderHeader() {
       'Room service · ' + ro.length + ' order' + (ro.length === 1 ? '' : 's') + ' today</div>';
   }
   var keepFocus = document.activeElement && document.activeElement.id === 'q';
-  $('topbar').innerHTML = topbar(target.kind === 'room' ? 'Room service' : 'Dine in', targetLabel(), {
+  $('topbar').innerHTML = topbar(target.kind === 'room' ? 'Room service' : target.kind === 'counter' ? 'Counter' : 'Dine in', targetLabel(), {
     back: true,
     extra: extra + '<div class="search"><input id="q" type="search" placeholder="Search menu…" value="' + esc(searchQ) + '" oninput="onSearch(this.value)" autocomplete="off"></div>'
   });
@@ -726,13 +738,14 @@ function cartTotal() { return cart.reduce(function (s, c) { return s + c.price *
 function renderCartBar() {
   if (route !== 'order' || !cart.length) { $('cartbarHost').innerHTML = ''; return; }
   $('cartbarHost').innerHTML = '<button class="cartbar" onclick="openSheet()"><span class="cnt">' + itemCount(cart) + '</span>' +
-    '<span>' + rs(cartTotal()) + '</span><span class="go">Review order →</span></button>';
+    '<span>' + rs(cartTotal()) + '</span><span class="go">' + (target && target.kind === 'counter' ? 'Review sale →' : 'Review order →') + '</span></button>';
 }
 
 function openSheet() { renderSheet(); }
 function closeSheet() { $('sheetHost').innerHTML = ''; }
 function renderSheet() {
   if (!cart.length) { closeSheet(); return; }
+  if (target && target.kind === 'counter') { renderCounterSheet(); return; }
   var noteEl = $('note'); if (noteEl) cartNote = noteEl.value;
   $('sheetHost').innerHTML = '<div class="scrim" onclick="closeSheet()"></div><div class="sheet" id="sheet"><div class="grab"></div>' +
     '<h3>' + esc(targetLabel()) + ' · new order</h3><div class="list">' +
@@ -760,7 +773,7 @@ function freshTable(num) {
 }
 
 function sendOrder() {
-  if (sending || !cart.length || !target) return;
+  if (sending || !cart.length || !target || target.kind === 'counter') return;
   var noteEl = $('note'); cartNote = noteEl ? noteEl.value.trim() : cartNote;
   sending = true; renderSheet();
 
@@ -883,6 +896,7 @@ function upsertBill(id, rec) {
   if (i >= 0) bills[i] = row; else bills.push(row);
 }
 function loadBills() {
+  if (billsKind === 'counter') { loadCounter(); return; }
   if (!sbc || !billsDate) return;
   var want = billsDate;
   billsLoading = true; if (route === 'bills') renderBillsList();
@@ -894,7 +908,8 @@ function loadBills() {
     if (route === 'bills') renderBillsList();
   });
 }
-function setBillsDate(v) { billsDate = v || localDate(); bills = []; renderBills(); }
+function setBillsDate(v) { billsDate = v || localDate(); bills = []; counterOrders = []; renderBills(); }
+function setBillsKind(k) { billsKind = k; renderBills(); }
 function shiftBillsDate(days) {
   var p = billsDate.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] + days);
   setBillsDate(localDate(d));
@@ -903,8 +918,11 @@ function shiftBillsDate(days) {
 function renderBills() {
   if (!billsDate) billsDate = localDate();
   var isTodaySel = billsDate === localDate();
-  $('topbar').innerHTML = topbar('Dine in', isTodaySel ? "Today's bills" : 'Bills', {
-    extra: '<div class="datebar"><button onclick="shiftBillsDate(-1)" aria-label="Previous day">‹</button>' +
+  var counter = billsKind === 'counter';
+  $('topbar').innerHTML = topbar(counter ? 'Counter sales' : 'Dine in', isTodaySel ? "Today's bills" : 'Bills', {
+    extra: '<div class="seg"><button class="' + (counter ? '' : 'on') + '" onclick="setBillsKind(\'dine\')">🍽️ Dine in</button>' +
+           '<button class="' + (counter ? 'on' : '') + '" onclick="setBillsKind(\'counter\')">🛒 Counter</button></div>' +
+           '<div class="datebar"><button onclick="shiftBillsDate(-1)" aria-label="Previous day">‹</button>' +
            '<input type="date" value="' + esc(billsDate) + '" max="' + localDate() + '" onchange="setBillsDate(this.value)">' +
            '<button onclick="shiftBillsDate(1)" aria-label="Next day"' + (isTodaySel ? ' disabled style="opacity:.4"' : '') + '>›</button></div>'
   });
@@ -913,6 +931,7 @@ function renderBills() {
   loadBills();
 }
 function renderBillsList() {
+  if (billsKind === 'counter') { renderCounterList(); return; }
   var el = $('billsList'); if (!el) return;
   if (billsLoading && !bills.length) { el.innerHTML = '<div class="empty"><span class="spin"></span></div>'; return; }
   var list = bills.slice().sort(function (a, b) { return new Date(b.createdAt || 0) - new Date(a.createdAt || 0); });
@@ -994,7 +1013,7 @@ function editTotals(rec) {
   var sub = edit.items.reduce(function (t, i) { return t + i.price * i.qty; }, 0);
   var discount = Math.min(sub, Number(edit.discount) || 0);
   var taxable = sub - discount;
-  var taxAmt = edit.kind === 'table'
+  var taxAmt = edit.kind === 'counter' ? 0 : edit.kind === 'table'
     ? Math.round(taxable * ((Number(edit.taxPercent) || 0) / 100))
     : Number(rec.taxPercent) > 0 ? Math.round(taxable * (Number(rec.taxPercent) / 100)) : (Number(rec.taxAmt) || 0);
   return { sub: sub, discount: discount, taxAmt: taxAmt, grand: taxable + taxAmt };
@@ -1015,6 +1034,11 @@ function renderEditSheet() {
       '<div class="eb-meta">' + (printed ? '🧾 Bill printed, not paid' + (r.billNum ? ' · #' + esc(r.billNum) : '') : '🍳 Running order · not billed yet') +
         (r.guestName ? ' · ' + esc(r.guestName) : '') + '</div>' +
       (printed ? '<div class="eb-meta" style="color:#9a5b00;background:var(--amber-bg);padding:8px 12px;border-radius:12px;margin:0 0 12px">⚠️ The printed bill will be out of date — reprint it from the admin panel after saving.</div>' : '');
+  } else if (edit.kind === 'counter') {
+    head = '<h3>🛒 Edit Bill — ' + esc(r.billNum || r.id) + '</h3>' +
+      '<div class="eb-meta">' + (r.printed ? '✅ Billed' : '⏳ Not billed yet') + (r.time ? ' · ' + esc(r.time) : '') + '</div>' +
+      '<div class="fgrid" style="margin-bottom:10px"><div class="fld"><label>Guest</label><input id="ebGuest" value="' + esc(edit.guestName) + '" placeholder="Walk-in" oninput="edit.guestName=this.value"></div>' +
+      '<div class="fld"><label>Note</label><input id="ebNote" value="' + esc(edit.note) + '" oninput="edit.note=this.value"></div></div>';
   } else {
     head = '<h3>🧾 Edit Bill — ' + esc(r.billNum || r.orderNum || r.id) + '</h3>' +
       '<div class="eb-meta">✅ Paid · Table ' + esc(r.tableNum != null ? r.tableNum : '—') + (r.guestName ? ' · ' + esc(r.guestName) : '') +
@@ -1028,7 +1052,7 @@ function renderEditSheet() {
       lines +
     '</div>' +
     '<div id="ebTot"></div>' +
-    '<div class="eb-btns"><button class="btn-gold" onclick="' + (edit.kind === 'table' ? 'saveEditTable()' : 'saveEditBill()') + '"' + (edit.saving ? ' disabled' : '') + '>' +
+    '<div class="eb-btns"><button class="btn-gold" onclick="' + (edit.kind === 'table' ? 'saveEditTable()' : edit.kind === 'counter' ? 'saveEditCounter()' : 'saveEditBill()') + '"' + (edit.saving ? ' disabled' : '') + '>' +
       (edit.saving ? '<span class="spin"></span> Saving…' : '✅ Save changes') + '</button>' +
       '<button class="eb-cancel" onclick="closeEditBill()">Cancel</button></div></div>';
   renderEditHits();
@@ -1212,6 +1236,292 @@ function saveEditBill() {
       renderBillsList();
       vibrate([30, 60, 30]);
       toast('✅ Bill updated — new total <b>' + rs(t.grand) + '</b>', '', 3500);
+    });
+  }).catch(function (err) {
+    console.error(err);
+    if (edit === e) { e.saving = false; renderEditSheet(); }
+    toast('⚠️ Could not save. Check the connection and try again.', 'alert', 4000);
+  });
+}
+
+/* =================================================================
+   COUNTER SALES (outside / walk-in orders)
+   Same records and same rules as admin.html's Outside / Counter Order
+   tab: one row per order in taaza_outside_orders (id = billNum, see
+   supabase-outside-orders.sql). Stock is drawn down when the order is
+   recorded (stockDeducted), and the order reaches Daily Sales only when
+   it is billed (admin: "Print & Bill"; here: "Save & bill" / "Mark
+   billed"), as a taaza_daily_sales row with id = billNum, type 'outside'.
+   The admin panel sees every change live through its realtime listener.
+   ================================================================= */
+function newOutId() {
+  var d = new Date(), abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = '', buf = crypto.getRandomValues(new Uint8Array(4));
+  for (var i = 0; i < 4; i++) r += abc[buf[i] % abc.length];
+  return 'OUT-' + String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-' + r;
+}
+function tableMissing(err) {
+  return !!err && (err.code === '42P01' || err.code === 'PGRST205' || /relation .* does not exist|Could not find the table/i.test(err.message || ''));
+}
+var counterMissing = false;      /* supabase-outside-orders.sql not run yet */
+
+function upsertCounter(id, rec) {
+  var match = rec && rec.date === billsDate;
+  var i = counterOrders.findIndex(function (o) { return String(o.id) === String(id); });
+  if (!match) { if (i >= 0) counterOrders.splice(i, 1); return; }
+  var row = Object.assign({}, rec, { id: rec.id != null ? rec.id : id });
+  if (i >= 0) counterOrders[i] = row; else counterOrders.push(row);
+}
+function loadCounter() {
+  if (!sbc || !billsDate) return;
+  var want = billsDate;
+  counterLoading = true; if (route === 'bills') renderBillsList();
+  sbc.from('taaza_outside_orders').select('id,data').eq('data->>date', want).then(function (r) {
+    if (want !== billsDate) return;
+    counterLoading = false;
+    counterMissing = tableMissing(r.error);
+    if (r.error && !counterMissing) { console.error(r.error); toast('⚠️ Could not load counter sales. Check the connection.', 'alert', 3500); }
+    else if (!r.error) { counterOrders = []; (r.data || []).forEach(function (row) { upsertCounter(row.id, row.data); }); }
+    if (route === 'bills') renderBillsList();
+  });
+}
+
+function renderCounterList() {
+  var el = $('billsList'); if (!el) return;
+  var isTodaySel = billsDate === localDate();
+  var html = isTodaySel ? '<button class="newbk" style="margin:0 0 14px" onclick="openTarget(\'counter\',0)">＋ New counter sale</button>' : '';
+  if (counterMissing) {
+    el.innerHTML = '<div class="empty">Counter sales aren\'t set up in the database yet.<br>Ask the manager to run <b>supabase-outside-orders.sql</b> in Supabase.</div>';
+    return;
+  }
+  if (counterLoading && !counterOrders.length) { el.innerHTML = html + '<div class="empty"><span class="spin"></span></div>'; return; }
+  /* Web-made orders have only time (HH:MM); app-made also createdAt. */
+  var list = counterOrders.slice().sort(function (a, b) {
+    var ka = String(a.time || '') + String(a.createdAt || ''), kb = String(b.time || '') + String(b.createdAt || '');
+    return kb < ka ? -1 : kb > ka ? 1 : 0;
+  });
+  if (!list.length) { el.innerHTML = html + '<div class="empty">No counter sales ' + (isTodaySel ? 'yet today.' : 'on this day.') + '</div>'; return; }
+  var billed = list.filter(function (o) { return o.printed; });
+  html += '<div class="stats" style="grid-template-columns:1fr 1fr 1fr">' +
+    '<div class="stat"><b>' + list.length + '</b><span>Orders</span></div>' +
+    '<div class="stat"><b>' + (list.length - billed.length) + '</b><span>Not billed</span></div>' +
+    '<div class="stat"><b>' + rs(billed.reduce(function (s, o) { return s + (Number(o.total) || 0); }, 0)) + '</b><span>Billed</span></div></div>';
+  html += list.map(function (o) {
+    var id = enc(String(o.id));
+    return '<div class="bill-c" style="border-left-color:' + (o.printed ? 'var(--forest-600)' : 'var(--amber)') + '">' +
+      '<div class="o-h"><b>🛒 ' + esc(o.guestName || 'Walk-in') + '</b><span class="pill ' + (o.printed ? '' : 'st-pending') + '">' + (o.printed ? 'Billed' : 'Not billed') + '</span>' +
+        '<time>' + esc(o.time || '') + '</time></div>' +
+      '<div class="o-items">' + (o.items || []).map(function (i) { return i.qty + '× ' + esc(i.name); }).join(' · ') + '</div>' +
+      (o.note ? '<div class="o-items" style="margin-top:0">📝 ' + esc(o.note) + '</div>' : '') +
+      '<div class="o-f"><span>#' + esc(o.billNum || o.id) + (o.placedBy ? ' · by ' + esc(o.placedBy) : '') +
+        (o.editedBy ? ' · edited by ' + esc(o.editedBy) : '') + (o.discount ? ' · −' + rs(o.discount) : '') + '</span><b>' + rs(o.total) + '</b></div>' +
+      '<div class="acts" style="margin-top:10px">' +
+        '<button onclick="openEditCounter(decodeURIComponent(\'' + id + '\'))">✏️ Edit Bill</button>' +
+        (o.printed ? '<button disabled>✅ In Daily Sales</button>'
+                   : '<button class="pri" onclick="markCounterBilled(decodeURIComponent(\'' + id + '\'))">🧾 Mark billed</button>') +
+      '</div></div>';
+  }).join('');
+  el.innerHTML = html;
+}
+
+/* ---- new sale: review sheet (cart comes from the normal menu screen) ---- */
+function readCounterForm() {
+  if ($('ctGuest')) counterForm.guestName = $('ctGuest').value;
+  if ($('ctNote')) counterForm.note = $('ctNote').value;
+  if ($('ctDisc')) counterForm.discount = Math.max(0, parseInt($('ctDisc').value || '0', 10) || 0);
+}
+function counterTotals() {
+  var sub = cartTotal(), discount = Math.min(sub, Number(counterForm.discount) || 0);
+  return { sub: sub, discount: discount, total: sub - discount };
+}
+function ctDiscount(v) {
+  counterForm.discount = Math.max(0, parseInt(v || '0', 10) || 0);
+  var t = counterTotals();
+  if ($('ctTotal')) $('ctTotal').textContent = rs(t.total);
+}
+function renderCounterSheet() {
+  readCounterForm();
+  var t = counterTotals();
+  $('sheetHost').innerHTML = '<div class="scrim" onclick="closeSheet()"></div><div class="sheet" id="sheet"><div class="grab"></div>' +
+    '<h3>🛒 New counter sale</h3><div class="list">' +
+    cart.map(function (c) {
+      var key = enc(c.name);
+      return '<div class="line"><span class="nm">' + esc(c.emoji) + ' ' + esc(c.name) + '</span>' +
+        '<div class="step"><button onclick="chg(\'' + key + '\',-1)">−</button><b>' + c.qty + '</b><button onclick="chg(\'' + key + '\',1)">+</button></div>' +
+        '<span class="pr">' + rs(c.price * c.qty) + '</span></div>';
+    }).join('') + '</div>' +
+    '<div class="fgrid" style="margin-top:10px">' +
+      '<div class="fld"><label>Guest</label><input id="ctGuest" value="' + esc(counterForm.guestName) + '" placeholder="Walk-in" autocomplete="off"></div>' +
+      '<div class="fld"><label>Discount (Rs.)</label><input id="ctDisc" type="number" inputmode="numeric" min="0" value="' + (counterForm.discount || 0) + '" oninput="ctDiscount(this.value)"></div>' +
+      '<div class="fld full"><label>Note</label><input id="ctNote" value="' + esc(counterForm.note) + '" autocomplete="off"></div>' +
+    '</div>' +
+    '<div class="tot"><span style="color:var(--ink-2);font-weight:600">' + itemCount(cart) + ' items · subtotal ' + rs(t.sub) + '</span><b id="ctTotal">' + rs(t.total) + '</b></div>' +
+    '<div class="acts">' +
+      '<button onclick="saveCounterSale(false)"' + (sending ? ' disabled' : '') + '>' + (sending ? '<span class="spin"></span>' : '💾 Save · not billed') + '</button>' +
+      '<button class="gold" onclick="saveCounterSale(true)"' + (sending ? ' disabled' : '') + '>' + (sending ? '<span class="spin"></span> Saving…' : '🧾 Save &amp; bill') + '</button>' +
+    '</div></div>';
+}
+
+function fetchStock() {
+  return sbc.from('taaza_sync').select('data').eq('key', 'taaza_stock').maybeSingle().then(function (r) {
+    if (r.error) throw r.error;
+    return r.data && Array.isArray(r.data.data) ? r.data.data : null;
+  });
+}
+/* admin.html _markOutsideOrderPrinted: the Daily Sales row is always
+   written fresh from the order's current items and totals. */
+function counterSalesRow(o, existing) {
+  var t = existing ? Object.assign({}, existing)
+    : { id: o.billNum, type: 'outside', date: o.date, time: o.time, billNum: o.billNum, createdAt: new Date().toISOString() };
+  t.guestName = o.guestName;
+  t.items     = o.items;
+  t.sub       = o.sub;
+  t.discount  = o.discount;
+  t.grand     = o.total;
+  t.stockDeducted = o.stockDeducted === true;
+  if (o.stockRestored) t.stockRestored = true;
+  return t;
+}
+function needOnline(what) {
+  if (sbc && navigator.onLine && window._taazaDB) return true;
+  toast('⚠️ You are offline. Connect to ' + what + '.', 'alert', 4000);
+  return false;
+}
+
+function saveCounterSale(billNow) {
+  if (sending || !cart.length || !target || target.kind !== 'counter') return;
+  readCounterForm();
+  if (!needOnline('save a counter sale')) return;
+  sending = true; renderCounterSheet();
+
+  var items = cart.map(function (c) { return { name: c.name, emoji: c.emoji || '🍽️', qty: c.qty, price: c.price }; });
+  var t = counterTotals(), now = new Date();
+  var rec = {
+    billNum: null, guestName: String(counterForm.guestName || '').trim() || 'Walk-in', note: String(counterForm.note || '').trim(),
+    items: items, sub: t.sub, discount: t.discount, total: t.total,
+    date: localDate(now), time: hhmm(now), printed: !!billNow, stockDeducted: true,
+    createdAt: now.toISOString(), source: 'staff', placedBy: me.name
+  };
+  if (billNow) { rec.billedBy = me.name; rec.billedAt = now.toISOString(); }
+
+  /* insert (never upsert) so a new sale can never replace another order. */
+  function claim(tries) {
+    rec.id = rec.billNum = newOutId();
+    return withTimeout(window._taazaDB.insert('taaza_outside_orders', rec.id, rec), 8000).then(function (r) {
+      if (r.error && r.error.code === '23505' && tries > 0) return claim(tries - 1);
+      if (r.error) throw r.error;
+    });
+  }
+  var stock = null;
+  withTimeout(fetchStock(), 8000).then(function (s) { stock = s; return claim(3); }).then(function () {
+    var steps = [];
+    if (stock && applyStockDelta(stock, [], items)) steps.push(dbSave('taaza_sync', 'taaza_stock', stock));
+    if (billNow) steps.push(dbSave('taaza_daily_sales', rec.billNum, counterSalesRow(rec, null)));
+    return Promise.all(steps);
+  }).then(function () {
+    sending = false;
+    cart = []; cartNote = ''; counterForm = { guestName: '', note: '', discount: 0 };
+    closeSheet();
+    vibrate([30, 60, 30]);
+    toast('✅ Counter sale <b>' + esc(rec.billNum) + '</b> saved · ' + rs(rec.total) + (billNow ? ' · billed' : ' · not billed yet'), '', 3500);
+    billsKind = 'counter'; billsDate = localDate();
+    upsertCounter(rec.id, rec);
+    go('bills');
+  }).catch(function (err) {
+    console.error(err);
+    sending = false; renderCounterSheet();
+    toast(tableMissing(err) ? '⚠️ Counter sales aren\'t set up in the database yet (run supabase-outside-orders.sql).'
+                            : '⚠️ Could not save. Check the connection and try again.', 'alert', 5000);
+  });
+}
+
+var _billing = {};
+function markCounterBilled(id) {
+  if (_billing[id] || !needOnline('bill this order')) return;
+  _billing[id] = 1;
+  withTimeout(Promise.all([
+    sbc.from('taaza_outside_orders').select('data').eq('id', String(id)).maybeSingle(),
+    sbc.from('taaza_daily_sales').select('data').eq('id', String(id)).maybeSingle()
+  ]), 8000).then(function (res) {
+    if (res[0].error) throw res[0].error;
+    if (res[1].error) throw res[1].error;
+    var o = res[0].data && res[0].data.data;
+    if (!o) { counterOrders = counterOrders.filter(function (x) { return String(x.id) !== String(id); }); renderBillsList(); toast('This order no longer exists — it may have been deleted on the web.', 'alert', 4500); return; }
+    o = Object.assign({}, o, { id: o.id != null ? o.id : id, billNum: o.billNum || id });
+    var sale = counterSalesRow(o, res[1].data && res[1].data.data);
+    o.printed = true; o.billedBy = me.name; o.billedAt = new Date().toISOString();
+    return dbSave('taaza_daily_sales', String(id), sale).then(function () { return dbSave('taaza_outside_orders', String(id), o); }).then(function () {
+      upsertCounter(id, o); renderBillsList();
+      vibrate([30, 60, 30]);
+      toast('🧾 ' + esc(o.billNum) + ' billed · ' + rs(o.total) + ' added to Daily Sales', '', 3500);
+    });
+  }).catch(function (err) {
+    console.error(err);
+    toast('⚠️ Could not bill it. Check the connection and try again.', 'alert', 4000);
+  }).then(function () { delete _billing[id]; });
+}
+
+function openEditCounter(id) {
+  var o = counterOrders.find(function (x) { return String(x.id) === String(id); });
+  if (!o) { toast('Order not found.', 'alert'); return; }
+  edit = {
+    kind: 'counter', id: o.id, rec: o,
+    items: (o.items || []).map(function (i) { return Object.assign({}, i); }),
+    orig:  (o.items || []).map(function (i) { return Object.assign({}, i); }),
+    discount: Number(o.discount) || 0, guestName: o.guestName || '', note: o.note || '', q: '', saving: false
+  };
+  renderEditSheet();
+}
+/* admin.html saveEditOutsideChanges, plus: a billed order's Daily Sales
+   row is refreshed right away (on the web that happens on reprint; the
+   app has no printer, so this is its "reprint"). */
+function saveEditCounter() {
+  if (!edit || edit.saving || edit.kind !== 'counter') return;
+  if (!edit.items.length) { toast('A bill must have at least one item — delete the order from the admin panel if it should be voided.', 'alert', 4500); return; }
+  if ($('ebGuest')) edit.guestName = $('ebGuest').value;
+  if ($('ebNote')) edit.note = $('ebNote').value;
+  if (!needOnline('save bill changes')) return;
+  edit.saving = true; renderEditSheet();
+  var e = edit, id = String(e.id);
+
+  withTimeout(Promise.all([
+    sbc.from('taaza_outside_orders').select('data').eq('id', id).maybeSingle(),
+    fetchStock(),
+    sbc.from('taaza_daily_sales').select('data').eq('id', id).maybeSingle()
+  ]), 8000).then(function (res) {
+    if (res[0].error) throw res[0].error;
+    if (res[2].error) throw res[2].error;
+    var o = res[0].data && res[0].data.data;
+    if (!o) {
+      edit = null; closeSheet();
+      toast('This order no longer exists — it may have been deleted on the web. Your changes were not saved.', 'alert', 5000);
+      return;
+    }
+    o = Object.assign({}, o, { id: o.id != null ? o.id : e.id, billNum: o.billNum || e.id });
+    var sub = e.items.reduce(function (s, i) { return s + i.price * i.qty; }, 0);
+    var discount = Math.min(sub, Number(e.discount) || 0);
+    o.guestName = String(e.guestName || '').trim() || 'Walk-in';
+    o.note      = String(e.note || '').trim();
+    o.items     = e.items.map(function (i) { return { name: i.name, emoji: i.emoji || '🍽️', qty: i.qty, price: i.price }; });
+    o.sub       = sub;
+    o.discount  = discount;
+    o.total     = sub - discount;
+    o.editedAt  = new Date().toISOString();
+    o.editedBy  = me.name;
+    o.stockDeducted = true;
+    delete o.stockRestored;
+
+    var stock = res[1];
+    var steps = [];
+    if (stock && applyStockDelta(stock, e.orig, e.items)) steps.push(dbSave('taaza_sync', 'taaza_stock', stock));
+    steps.push(dbSave('taaza_outside_orders', id, o));
+    var existingSale = res[2].data && res[2].data.data;
+    if (o.printed || existingSale) steps.push(dbSave('taaza_daily_sales', id, counterSalesRow(o, existingSale)));
+    return Promise.all(steps).then(function () {
+      upsertCounter(id, o);
+      edit = null; closeSheet();
+      renderBillsList();
+      vibrate([30, 60, 30]);
+      toast('✅ Bill updated — new total <b>' + rs(o.total) + '</b>' + (o.printed ? '<br>Daily Sales updated. Reprint from the admin panel if the guest needs a paper bill.' : ''), '', 4500);
     });
   }).catch(function (err) {
     console.error(err);
@@ -2102,6 +2412,6 @@ if (restoreLogin()) startApp();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/js/supabase-config.js?v=2"></script>
-<script src="/js/supabase-sync.js?v=4"></script>
+<script src="/js/supabase-sync.js?v=5"></script>
 </body>
 </html>
