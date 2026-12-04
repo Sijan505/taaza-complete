@@ -420,7 +420,7 @@ function submitAdvModalBooking() {
         alert('Screenshot too large (max 5 MB). Please compress and re-upload.');
         return;
     }
-    var bookingId = 'RES-' + Date.now().toString().slice(-6);
+    var bookingId = newReservationId();
     pendingBooking.id = bookingId;
     var btn = document.getElementById('advBmConfirmBtn');
     if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
@@ -444,14 +444,38 @@ function submitAdvModalBooking() {
     reader.readAsDataURL(file);
 }
 
+/* Reservation ids: RES-<yymmdd>-<4 random chars>, e.g. RES-261204-K7QZ.
+   The old 'RES-' + last 6 clock digits repeated every ~16.7 minutes, and
+   since saves overwrite by id, a repeat would silently replace another
+   guest's booking. New bookings are also inserted (not overwritten) by
+   the database, so even a repeat of this id is refused, never merged.
+   Existing ids are left as they are. */
+function newReservationId() {
+    var d = new Date(), abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = '';
+    var buf = (window.crypto && crypto.getRandomValues) ? crypto.getRandomValues(new Uint8Array(4)) : null;
+    for (var i = 0; i < 4; i++) r += abc[(buf ? buf[i] : Math.floor(Math.random() * 256)) % abc.length];
+    return 'RES-' + String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, '0') +
+           String(d.getDate()).padStart(2, '0') + '-' + r;
+}
+
+/* Cash or Online for Daily Sales, from a reservation's payment method
+   text (e.g. 'Walk-in — Online', or older 'Walk-in — eSewa'). Older
+   records named the wallet/bank, which used to fall through to Cash. */
+function paymentKind(method) {
+    return /online|esewa|fonepay|khalti|bank|card|qr|paid \(/i.test(method || '') ? 'Online' : 'Cash';
+}
+
 function saveReservation(booking, status, presetId) {
     try {
         var reservations = JSON.parse(localStorage.getItem('taaza_reservations') || '[]');
         var newRes = Object.assign({}, booking, {
-            id: presetId || booking.id || ('RES-' + Date.now().toString().slice(-6)),
+            id: presetId || booking.id || newReservationId(),
             status: status,
-            createdAt: new Date().toISOString()
+            createdAt: booking.createdAt || new Date().toISOString()
         });
+        /* One copy per id — the database's own echo of this booking may
+           already have reached this device's list. */
+        reservations = reservations.filter(function(x) { return !x || x.id !== newRes.id; });
         reservations.push(newRes);
         localStorage.setItem('taaza_reservations', JSON.stringify(reservations));
         incrementAdminNotification('reservations');
@@ -471,7 +495,7 @@ function saveReservation(booking, status, presetId) {
                     guestName: newRes.fullName || '', date: newRes.createdAt.slice(0, 10),
                     time: new Date(newRes.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
                     items: [], sub: newRes.deposit, discount: 0, taxAmt: 0, grand: newRes.deposit,
-                    paymentMethod: (newRes.paymentMethod || '').indexOf('Online') !== -1 ? 'Online' : 'Cash',
+                    paymentMethod: paymentKind(newRes.paymentMethod),
                     paymentStatus: 'Paid', createdAt: newRes.createdAt
                 };
                 var sales = JSON.parse(localStorage.getItem('taaza_daily_sales') || '[]');

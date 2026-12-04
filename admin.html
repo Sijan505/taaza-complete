@@ -1016,7 +1016,10 @@
                     <button onclick="openShortStayModal()" style="background:var(--gold);color:var(--green-deep);border:none;padding:11px 22px;border-radius:10px;cursor:pointer;font-family:inherit;font-size:0.9rem;font-weight:600;display:inline-flex;align-items:center;gap:8px;box-shadow:0 2px 8px rgba(197,160,89,0.25)">
                         &#x23F1; Short Stay (2&ndash;3 Hrs)
                     </button>
-                    <span style="font-size:0.82rem;color:var(--mid)">Walk-in = full night stay &nbsp;&bull;&nbsp; Short Stay = hourly day-use room</span>
+                    <button onclick="openWalkInModal('', 'booking')" style="background:none;color:var(--green);border:1.5px solid var(--green);padding:10px 20px;border-radius:10px;cursor:pointer;font-family:inherit;font-size:0.9rem;font-weight:600;display:inline-flex;align-items:center;gap:8px">
+                        &#x1F4C5; Regular Booking
+                    </button>
+                    <span style="font-size:0.82rem;color:var(--mid)">Walk-in = full night stay &nbsp;&bull;&nbsp; Short Stay = hourly day-use room &nbsp;&bull;&nbsp; Regular = advance booking</span>
                 </div>
 
                 <!-- Room status at a glance -->
@@ -1030,6 +1033,11 @@
                         <span class="stat-num" id="resRoomOccCount" style="color:var(--danger)">0</span>
                         <div class="stat-label">&#x1F6CF;&#xFE0F; Room Occupied</div>
                         <div id="resRoomOccNums" style="font-size:0.78rem;color:var(--danger);font-weight:700;margin-top:4px">—</div>
+                    </div>
+                    <div class="stat-card" style="margin:0;border-top:3px solid var(--warning)">
+                        <span class="stat-num" id="resRoomResCount" style="color:var(--warning)">0</span>
+                        <div class="stat-label">&#x1F4C5; Reserved (upcoming)</div>
+                        <div id="resRoomResNums" style="font-size:0.78rem;color:var(--warning);font-weight:700;margin-top:4px">—</div>
                     </div>
                 </div>
 
@@ -1070,11 +1078,21 @@
             <div class="walkin-overlay" id="walkInOverlay" style="display:none" onclick="closeWalkInModal()"></div>
             <div class="walkin-modal" id="walkInModal" style="display:none">
                 <div class="walkin-header">
-                    <h3>&#x1F6B6; Walk-in Reservation</h3>
+                    <h3 id="walkInTitle">&#x1F6B6; Walk-in Reservation</h3>
                     <button onclick="closeWalkInModal()" style="background:rgba(255,255,255,0.15);border:none;color:#fff;width:32px;height:32px;border-radius:50%;font-size:1.1rem;cursor:pointer;display:flex;align-items:center;justify-content:center">&#x2715;</button>
                 </div>
                 <div class="walkin-body">
                     <form id="walkInForm" onsubmit="saveWalkInReservation(event)">
+                        <div class="walkin-section-label">Reservation Type</div>
+                        <div class="walkin-grid" style="margin-bottom:14px">
+                            <div class="walkin-field">
+                                <label>Type *</label>
+                                <select id="wi-type" onchange="onWalkInTypeChange()">
+                                    <option value="walkin">Walk-in (guest is here now)</option>
+                                    <option value="booking">Regular booking (advance, future dates)</option>
+                                </select>
+                            </div>
+                        </div>
                         <div class="walkin-section-label">Guest Information</div>
                         <div class="walkin-grid">
                             <div class="walkin-field">
@@ -1152,10 +1170,7 @@
                                 <select id="wi-paymethod" required>
                                     <option value="">Select</option>
                                     <option value="Cash">Cash</option>
-                                    <option value="Card">Card</option>
-                                    <option value="eSewa">eSewa</option>
-                                    <option value="FonePay">FonePay</option>
-                                    <option value="Bank Transfer">Bank Transfer</option>
+                                    <option value="Online">Online (eSewa, FonePay, bank, card)</option>
                                 </select>
                             </div>
                             <div class="walkin-field">
@@ -1278,10 +1293,7 @@
                                 <select id="ss-paymethod" required>
                                     <option value="">Select</option>
                                     <option value="Cash">Cash</option>
-                                    <option value="Card">Card</option>
-                                    <option value="eSewa">eSewa</option>
-                                    <option value="FonePay">FonePay</option>
-                                    <option value="Bank Transfer">Bank Transfer</option>
+                                    <option value="Online">Online (eSewa, FonePay, bank, card)</option>
                                 </select>
                             </div>
                             <div class="walkin-field">
@@ -4267,9 +4279,12 @@ function adminNavChange(name) {
 }
 
 /* ===== WALK-IN RESERVATION ===== */
-function openWalkInModal(prefillName) {
+function openWalkInModal(prefillName, type) {
     document.getElementById('walkInOverlay').style.display = 'block';
     document.getElementById('walkInModal').style.display   = 'flex';
+    var typeEl = document.getElementById('wi-type');
+    if (typeEl) typeEl.value = type === 'booking' ? 'booking' : 'walkin';
+    onWalkInTypeChange();
     /* Default check-in to today */
     var today = new Date().toISOString().split('T')[0];
     var ci = document.getElementById('wi-checkin');
@@ -4284,6 +4299,20 @@ function openWalkInModal(prefillName) {
         if (nameEl && !nameEl.value) nameEl.value = prefillName;
     }
     updateWalkInTotal();
+}
+
+/* Walk-in and Regular booking share this form. A regular booking is an
+   advance booking (future dates, room often assigned later), so its
+   unpaid status reads "Pending" rather than "Walk-in". */
+function onWalkInTypeChange() {
+    var isBooking = (document.getElementById('wi-type') || {}).value === 'booking';
+    var title = document.getElementById('walkInTitle');
+    if (title) title.innerHTML = isBooking ? '&#x1F4C5; Regular Booking' : '&#x1F6B6; Walk-in Reservation';
+    var st = document.getElementById('wi-status');
+    if (st && st.options[0]) {
+        st.options[0].value = isBooking ? 'Pending' : 'Walk-in';
+        st.options[0].text  = isBooking ? 'Pending Payment' : 'Walk-in (Pending Payment)';
+    }
 }
 
 function closeWalkInModal() {
@@ -4458,11 +4487,14 @@ function _collectWalkInBooking(forcePaid) {
        it, typing a room number here that's still occupied by another
        active (not-checked-out) reservation double-books the room, and
        that guest's food/swim orders end up billed to both stays. */
-    var wiClash = _roomOccupancyClash(roomNum, null);
-    if (wiClash) { alert('Room ' + roomNum + ' is already assigned to ' + (wiClash.fullName || wiClash.id) + ', who hasn\'t checked out yet. Check them out first or pick a different room.'); return null; }
+    var isBooking = (document.getElementById('wi-type') || {}).value === 'booking';
+    var wiClash = _roomOccupancyClash(roomNum, null, {
+        checkIn: document.getElementById('wi-checkin').value, checkOut: document.getElementById('wi-checkout').value,
+        source: isBooking ? 'booking' : 'walkin' });
+    if (wiClash) { alert(_roomClashMessage(roomNum, wiClash)); return null; }
 
     var booking = {
-        id:            'RES-' + Date.now().toString().slice(-6),
+        id:            newReservationId(),
         fullName:      name,
         phone:         phone,
         email:         document.getElementById('wi-email').value.trim(),
@@ -4471,7 +4503,7 @@ function _collectWalkInBooking(forcePaid) {
         checkOut:      document.getElementById('wi-checkout').value,
         nights:        calc.nights,
         roomType:      room,
-        paymentMethod: 'Walk-in — ' + payMeth,
+        paymentMethod: (isBooking ? 'Booking — ' : 'Walk-in — ') + payMeth,
         roomRate:      calc.rate,
         roomSubtotal:  calc.roomSubtotal,
         extraItems:    _wiExtraItems.map(function(i) { return { name: i.name, price: i.price, qty: i.qty }; }),
@@ -4491,7 +4523,7 @@ function _collectWalkInBooking(forcePaid) {
            matching by room number alone — pulling this (paid, checked-out)
            guest's old food/swim charges into the NEW guest's bill. */
         roomAssignedAt: roomNum ? new Date().toISOString() : null,
-        source:        'walkin',
+        source:        isBooking ? 'booking' : 'walkin',
         checkedInBy:   currentStaffName || 'Admin'
     };
     if (status === 'Fully Paid') booking.balancePaid = true;
@@ -4504,14 +4536,17 @@ function saveWalkInReservation(event) {
     var collected = _collectWalkInBooking(false);
     if (!collected) return;
     var booking = collected.booking;
+    var label = booking.source === 'booking' ? 'Regular booking' : 'Walk-in reservation';
 
-    applyStockDeduction(booking, booking.extraItems);
-    saveReservation(booking, collected.status);
-    auditLog('create', 'Reservation', 'Walk-in reservation created for ' + booking.fullName + ' (' + booking.roomType + ', ' + booking.nights + ' nights)');
-    closeWalkInModal();
-    renderReservations();
-    updateStats();
-    showAdminToast('Walk-in reservation saved for ' + booking.fullName);
+    _commitNewReservation(booking, collected.status, function() {
+        applyStockDeduction(booking, booking.extraItems);
+        saveReservation(booking, collected.status);
+        auditLog('create', 'Reservation', label + ' created for ' + booking.fullName + ' (' + booking.roomType + ', ' + booking.nights + ' nights)');
+        closeWalkInModal();
+        renderReservations();
+        updateStats();
+        showAdminToast(label + ' saved for ' + booking.fullName);
+    });
 }
 
 /* Saves the reservation as Fully Paid (advance = full total) and
@@ -4521,19 +4556,22 @@ function printWalkInBill() {
     var collected = _collectWalkInBooking(true);
     if (!collected) return;
     var booking = collected.booking;
+    var label = booking.source === 'booking' ? 'Regular booking' : 'Walk-in reservation';
 
-    applyStockDeduction(booking, booking.extraItems);
-    saveReservation(booking, 'Fully Paid');
-    auditLog('create', 'Reservation', 'Walk-in reservation created for ' + booking.fullName + ' (' + booking.roomType + ', ' + booking.nights + ' nights) — marked Fully Paid on print');
+    _commitNewReservation(booking, 'Fully Paid', function() {
+        applyStockDeduction(booking, booking.extraItems);
+        saveReservation(booking, 'Fully Paid');
+        auditLog('create', 'Reservation', label + ' created for ' + booking.fullName + ' (' + booking.roomType + ', ' + booking.nights + ' nights) — marked Fully Paid on print');
 
-    if (_acquirePrintLock()) {
-        _printReceipt('Bill — ' + booking.id, _buildReservationReceiptHtml(booking), _releasePrintLock);
-    }
+        if (_acquirePrintLock()) {
+            _printReceipt('Bill — ' + booking.id, _buildReservationReceiptHtml(booking), _releasePrintLock);
+        }
 
-    closeWalkInModal();
-    renderReservations();
-    updateStats();
-    showAdminToast('Walk-in reservation saved & marked Paid for ' + booking.fullName);
+        closeWalkInModal();
+        renderReservations();
+        updateStats();
+        showAdminToast(label + ' saved & marked Paid for ' + booking.fullName);
+    });
 }
 
 /* ===== SHORT STAY RESERVATION (hourly day-use room) ===== */
@@ -4695,18 +4733,18 @@ function _collectShortStayBooking(forcePaid) {
 
     var status  = forcePaid ? 'Fully Paid' : document.getElementById('ss-status').value;
     var deposit = forcePaid ? calc.total : (parseInt(document.getElementById('ss-deposit').value || '0') || 0);
-    var today   = new Date().toISOString().split('T')[0];
+    var today   = todayStr();   // local Nepal date — toISOString() gave yesterday before 5:45am
     var roomNum = parseInt(document.getElementById('ss-roomnum').value || '0') || null;
 
     /* Same guard as the Reservations tab's "Set Room" button — without
        it, typing a room number here that's still occupied by another
        active (not-checked-out) reservation double-books the room, and
        that guest's food/swim orders end up billed to both stays. */
-    var ssClash = _roomOccupancyClash(roomNum, null);
-    if (ssClash) { alert('Room ' + roomNum + ' is already assigned to ' + (ssClash.fullName || ssClash.id) + ', who hasn\'t checked out yet. Check them out first or pick a different room.'); return null; }
+    var ssClash = _roomOccupancyClash(roomNum, null, { checkIn: today, checkOut: today, source: 'shortstay' });
+    if (ssClash) { alert(_roomClashMessage(roomNum, ssClash)); return null; }
 
     var booking = {
-        id:            'RES-' + Date.now().toString().slice(-6),
+        id:            newReservationId(),
         fullName:      name,
         phone:         phone,
         guests:        '',
@@ -4745,13 +4783,15 @@ function saveShortStayReservation(event) {
     if (!collected) return;
     var booking = collected.booking;
 
-    applyStockDeduction(booking, booking.extraItems);
-    saveReservation(booking, collected.status);
-    auditLog('create', 'Reservation', 'Short stay booking created for ' + booking.fullName + ' (' + booking.roomType + ', ' + booking.duration + ')');
-    closeShortStayModal();
-    renderReservations();
-    updateStats();
-    showAdminToast('Short stay booking saved for ' + booking.fullName);
+    _commitNewReservation(booking, collected.status, function() {
+        applyStockDeduction(booking, booking.extraItems);
+        saveReservation(booking, collected.status);
+        auditLog('create', 'Reservation', 'Short stay booking created for ' + booking.fullName + ' (' + booking.roomType + ', ' + booking.duration + ')');
+        closeShortStayModal();
+        renderReservations();
+        updateStats();
+        showAdminToast('Short stay booking saved for ' + booking.fullName);
+    });
 }
 
 /* Saves the booking as Fully Paid (advance = full total) and
@@ -4762,18 +4802,20 @@ function printShortStayBill() {
     if (!collected) return;
     var booking = collected.booking;
 
-    applyStockDeduction(booking, booking.extraItems);
-    saveReservation(booking, 'Fully Paid');
-    auditLog('create', 'Reservation', 'Short stay booking created for ' + booking.fullName + ' (' + booking.roomType + ', ' + booking.duration + ') — marked Fully Paid on print');
+    _commitNewReservation(booking, 'Fully Paid', function() {
+        applyStockDeduction(booking, booking.extraItems);
+        saveReservation(booking, 'Fully Paid');
+        auditLog('create', 'Reservation', 'Short stay booking created for ' + booking.fullName + ' (' + booking.roomType + ', ' + booking.duration + ') — marked Fully Paid on print');
 
-    if (_acquirePrintLock()) {
-        _printReceipt('Bill — ' + booking.id, _buildReservationReceiptHtml(booking), _releasePrintLock);
-    }
+        if (_acquirePrintLock()) {
+            _printReceipt('Bill — ' + booking.id, _buildReservationReceiptHtml(booking), _releasePrintLock);
+        }
 
-    closeShortStayModal();
-    renderReservations();
-    updateStats();
-    showAdminToast('Short stay booking saved & marked Paid for ' + booking.fullName);
+        closeShortStayModal();
+        renderReservations();
+        updateStats();
+        showAdminToast('Short stay booking saved & marked Paid for ' + booking.fullName);
+    });
 }
 
 function showAdminToast(msg) {
@@ -4827,32 +4869,26 @@ function renderReservations() {
        would be invisible to a count built only from reservation
        history and make the resort look like it has fewer rooms than
        it actually does. */
+    /* Room status cards — from each room's CURRENT state (see
+       _roomStateNow): Occupied from the day a guest arrives until they are
+       actually checked out, however many days ago they checked in or
+       whether their planned check-out date has passed. It used to read
+       only each room's most recently created reservation, so another
+       booking created later for the same room could hide a guest who was
+       still in it. */
     (function updateRoomStatusCounts() {
-        var latestByRoom = {};
-        list.forEach(function(r) {
-            if (!r.roomNumber) return;
-            var key = String(r.roomNumber);
-            var ts  = new Date(r.createdAt || r.checkIn || 0).getTime();
-            if (!latestByRoom[key] || ts > latestByRoom[key]._ts) {
-                latestByRoom[key] = { checkedOut: !!r.checkedOut, _ts: ts };
-            }
+        var occNums = [], resNums = [], availNums = [];
+        ROOM_NUMBERS.forEach(function(n) {
+            var st = _roomStateNow(n, list);
+            if (st.state === 'occupied') occNums.push(n + (st.overstay ? ' (past check-out)' : ''));
+            else { availNums.push(n); if (st.state === 'reserved') resNums.push(n + ' from ' + st.res.checkIn); }
         });
-        var occ = 0;
-        Object.keys(latestByRoom).forEach(function(k) {
-            if (!latestByRoom[k].checkedOut) occ++;
-        });
-        var avail = Math.max(0, TOTAL_ROOMS - occ);
-        _setEl('resRoomAvailCount', avail);
-        _setEl('resRoomOccCount',   occ);
-
-        /* Which room NUMBERS, not just how many — a room is occupied only
-           if its most recent reservation exists and hasn't checked out;
-           every other room in ROOM_NUMBERS (including one that's never
-           had a reservation at all) counts as available. */
-        var occNums   = ROOM_NUMBERS.filter(function(n) { return latestByRoom[String(n)] && !latestByRoom[String(n)].checkedOut; });
-        var availNums = ROOM_NUMBERS.filter(function(n) { return occNums.indexOf(n) === -1; });
+        _setEl('resRoomAvailCount', availNums.length);
+        _setEl('resRoomOccCount',   occNums.length);
+        _setEl('resRoomResCount',   resNums.length);
         _setEl('resRoomAvailNums', availNums.length ? availNums.join(', ') : '—');
         _setEl('resRoomOccNums',   occNums.length   ? occNums.join(', ')   : '—');
+        _setEl('resRoomResNums',   resNums.length   ? resNums.join(', ')   : '—');
     })();
 
     if (q) {
@@ -4868,10 +4904,11 @@ function renderReservations() {
     if (status) {
         list = list.filter(function(r){ return (r.status || '') === status; });
     }
+    var _today = todayStr();
     if (roomFl === 'available') {
         list = list.filter(function(r){ return r.roomNumber && r.checkedOut; });
     } else if (roomFl === 'occupied') {
-        list = list.filter(function(r){ return r.roomNumber && !r.checkedOut; });
+        list = list.filter(function(r){ return _resHoldsRoom(r) && _resLo(r) && _resLo(r) <= _today; });
     }
 
     /* Date filter — keep bookings whose stay covers the chosen day. A
@@ -4884,6 +4921,11 @@ function renderReservations() {
     if (billDate) {
         list = list.filter(function(r) {
             if (!r.checkIn) return false;
+            /* A guest still in the room on the chosen day (arrived on or
+               before it, not checked out) always shows — an overnight
+               short stay or a guest past their check-out date used to
+               drop out of "Today" while still occupying the room. */
+            if (billDate === _today && _resHoldsRoom(r) && _resLo(r) && _resLo(r) <= billDate) return true;
             if (r.source === 'shortstay') return r.checkIn === billDate;
             return billDate >= r.checkIn && billDate <= (r.checkOut || r.checkIn);
         });
@@ -4960,7 +5002,10 @@ function renderReservations() {
                                 'style="background:var(--green);color:#fff;border:none;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.78rem;font-weight:700;white-space:nowrap">Set</button>' +
                           '</div>' +
                           (r.roomNumber
-                            ? '<div style="margin-top:4px"><span class="badge-avail no">&#x1F6CF;&#xFE0F; Occupied</span></div>' +
+                            ? '<div style="margin-top:4px">' + (_resLo(r) && _resLo(r) > _today
+                                    ? '<span class="badge-avail" style="background:var(--warning-bg);color:var(--warning)">&#x1F4C5; Reserved from ' + esc(r.checkIn) + '</span>'
+                                    : '<span class="badge-avail no">&#x1F6CF;&#xFE0F; Occupied</span>' +
+                                      (String(r.checkOut || '') < _today && r.source !== 'shortstay' ? '<br><small style="color:var(--danger);font-weight:700">Past check-out (' + esc(r.checkOut) + ')</small>' : '')) + '</div>' +
                               '<button onclick="checkOutReservationRoom(\'' + esc(r.id) + '\')" ' +
                                   'style="margin-top:4px;background:var(--danger);color:#fff;border:none;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:0.74rem;font-weight:700;white-space:nowrap">&#x1F6AA; Check Out</button>'
                             : '')) +
@@ -5555,7 +5600,8 @@ function saveResBillChanges() {
                 total:     newOrderSub,
                 status:    'pending',
                 note:      'Added via Reservations Edit Bill',
-                orderedAt: new Date().toISOString()
+                orderedAt: new Date().toISOString(),
+                reservationId: target.id
             });
         }
         saveQrOrders(qrOrders);
@@ -5567,8 +5613,8 @@ function saveResBillChanges() {
        way markBalancePaid / printReservationBill's checkout path do —
        only when this save is what actually crossed the fully-paid line. */
     if (justSettled && target.roomNumber) {
-        _markRoomOrdersServed(target.roomNumber);
-        _markRoomSwimTicketsPaid(target.roomNumber);
+        _markRoomOrdersServed(target);
+        _markRoomSwimTicketsPaid(target);
     }
 
     auditLog('EDIT', 'Reservation', 'Bill updated for ' + (target.fullName || target.id) + ' (' + target.id + ') — room charges Rs. ' + newTotal.toLocaleString() + ', grand total Rs. ' + grandTotal.toLocaleString() +
@@ -5627,8 +5673,8 @@ function markBalancePaid(reservationId) {
         _ensureReservationRoomChargeRecorded(r, 'balance', { at: r.balancePaidAt, paymentMethod: 'Cash' });
     }
     _syncReservationDiscount(r);
-    if (r.roomNumber) _markRoomOrdersServed(r.roomNumber);
-    if (r.roomNumber) _markRoomSwimTicketsPaid(r.roomNumber);
+    _markRoomOrdersServed(r);
+    _markRoomSwimTicketsPaid(r);
     if (typeof renderDailySales === 'function' && document.getElementById('salesDate')) renderDailySales();
 
     /* Earn loyalty points on the remaining balance amount */
@@ -8667,7 +8713,7 @@ function _ensureReservationRoomChargeRecorded(r, subtype, opts) {
                 guestName: r.fullName || '', date: opts.at ? opts.at.slice(0, 10) : todayStr(),
                 time: when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
                 items: [], sub: diff, discount: 0, taxAmt: 0, grand: diff,
-                paymentMethod: opts.paymentMethod || ((r.paymentMethod || '').indexOf('Online') !== -1 ? 'Online' : 'Cash'),
+                paymentMethod: opts.paymentMethod || paymentKind(r.paymentMethod),
                 paymentStatus: 'Paid', createdAt: when.toISOString()
             });
         }
@@ -8730,13 +8776,18 @@ function _syncReservationDiscount(r) {
    bill is settled (see printRoomSwimTicket) — when the room checks out
    paid in full, flip every such ticket for that room to Paid so Daily
    Sales never keeps counting already-collected money as outstanding. */
-function _markRoomSwimTicketsPaid(roomNumber) {
+/* Takes the reservation (not just its room number), so only THIS stay's
+   tickets are settled — never a later guest's in the same room. */
+function _markRoomSwimTicketsPaid(r) {
+    if (!r || typeof r !== 'object') return;
+    var mine = {};
+    _reservationSwimTickets(r).forEach(function(t) { mine[t.billNum] = true; });
     var tickets = getData(SWIM_KEY);
     var sales   = getData(SALES_KEY);
     var changedTickets = false, changedSales = false;
 
     tickets.forEach(function(t) {
-        if (Number(t.roomNum) === Number(roomNumber) && t.paymentStatus === 'Pending') {
+        if (mine[t.billNum] && t.paymentStatus === 'Pending') {
             t.paymentStatus = 'Paid';
             t.paidAt        = new Date().toISOString();
             changedTickets  = true;
@@ -8763,12 +8814,13 @@ function _markRoomSwimTicketsPaid(roomNumber) {
    order for the room through the exact same updateQrOrderStatus('served')
    path a manual click would have used, so stock still fires — just
    once, at checkout, instead of per-order mid-stay. */
-function _markRoomOrdersServed(roomNumber) {
-    if (!roomNumber) return;
-    getQrOrders().filter(function(o) {
-        return (o.type === 'room' || (o.roomNum && !o.tableNum)) &&
-            Number(o.roomNum) === Number(roomNumber) &&
-            (o.status === 'pending' || o.status === 'preparing');
+/* Takes the reservation, so only THIS stay's orders are swept — it used
+   to take a bare room number and settle every open order for that room,
+   whoever's stay it belonged to. */
+function _markRoomOrdersServed(r) {
+    if (!r || typeof r !== 'object') return;
+    _reservationRoomOrders(r).filter(function(o) {
+        return o.status === 'pending' || o.status === 'preparing';
     }).forEach(function(o) {
         /* One order failing must not stop the rest of the room's orders
            from being settled and recorded. */
@@ -8799,9 +8851,16 @@ function _markRoomOrdersServed(roomNumber) {
    by checkedOutAt, when set, closes that window; a still-active stay has
    no checkedOutAt and so stays unbounded above, as before. */
 function _reservationRoomOrders(r, sinceTs) {
-    if (!r.roomNumber) return [];
     return getQrOrders().filter(function(o) {
-        if (!((o.type === 'room' || (o.roomNum && !o.tableNum)) && Number(o.roomNum) === Number(r.roomNumber))) return false;
+        if (!(o.type === 'room' || (o.roomNum && !o.tableNum))) return false;
+        if (sinceTs && o.orderedAt && o.orderedAt <= sinceTs) return false;
+        /* Linked orders (reservationId, stamped at order time — see
+           _stayIdForRoom and taaza_qr_link in supabase-rooms.sql) belong
+           to exactly that stay, never to another guest in the same room.
+           The room-number + time-window rule below is only for older
+           orders placed before that link existed. */
+        if (o.reservationId) return String(o.reservationId) === String(r.id);
+        if (!r.roomNumber || Number(o.roomNum) !== Number(r.roomNumber)) return false;
         if (r.roomAssignedAt && o.orderedAt && o.orderedAt < r.roomAssignedAt) return false;
         if (r.checkedOutAt && o.orderedAt && o.orderedAt > r.checkedOutAt) return false;
         if (sinceTs && o.orderedAt && o.orderedAt <= sinceTs) return false;
@@ -8814,10 +8873,10 @@ function _reservationRoomOrders(r, sinceTs) {
    timestamp), so build one ("YYYY-MM-DDTHH:MM") that sorts the same way
    an ISO string does, comparable against roomAssignedAt/checkedOutAt. */
 function _reservationSwimTickets(r, sinceTs) {
-    if (!r.roomNumber) return [];
     return getData(SWIM_KEY).filter(function(t) {
-        if (Number(t.roomNum) !== Number(r.roomNumber)) return false;
         var ts = t.date ? (t.date + 'T' + (t.time || '00:00')) : null;
+        if (t.reservationId) return String(t.reservationId) === String(r.id) && !(sinceTs && ts && ts <= sinceTs);
+        if (!r.roomNumber || Number(t.roomNum) !== Number(r.roomNumber)) return false;
         if (r.roomAssignedAt && ts && ts < r.roomAssignedAt) return false;
         if (r.checkedOutAt && ts && ts > r.checkedOutAt) return false;
         if (sinceTs && ts && ts <= sinceTs) return false;
@@ -9035,8 +9094,8 @@ function printReservationBill(reservationId) {
     if (isSettled) {
         _ensureReservationRoomChargeRecorded(r);
         _syncReservationDiscount(r);
-        if (r.roomNumber) _markRoomSwimTicketsPaid(r.roomNumber);
-        if (r.roomNumber) _markRoomOrdersServed(r.roomNumber);
+        _markRoomSwimTicketsPaid(r);
+        _markRoomOrdersServed(r);
         if (typeof renderDailySales === 'function' && document.getElementById('salesDate')) renderDailySales();
 
         /* The Reservations tab's Status badge reads r.status directly —
@@ -9096,8 +9155,8 @@ function checkOutReservationRoom(id) {
        swim tickets through settlement — the same tidy-up that used to
        run inside printReservationBill's checkout path. */
     if (balance <= 0) {
-        _markRoomOrdersServed(r.roomNumber);
-        _markRoomSwimTicketsPaid(r.roomNumber);
+        _markRoomOrdersServed(r);
+        _markRoomSwimTicketsPaid(r);
         if (typeof renderDailySales === 'function' && document.getElementById('salesDate')) renderDailySales();
     }
 
@@ -9114,6 +9173,8 @@ function reopenReservationRoom(id) {
     var list = getData('taaza_reservations');
     var r = list.find(function(x) { return x.id === id; });
     if (!r) return;
+    var clash = _roomOccupancyClash(r.roomNumber, r.id, r);
+    if (clash) { alert(_roomClashMessage(r.roomNumber, clash)); return; }
     if (!confirm('Mark Room ' + r.roomNumber + ' as occupied again (guest still checked in)?')) return;
     r.checkedOut   = false;
     r.checkedOutAt = null;
@@ -9133,10 +9194,131 @@ function reopenReservationRoom(id) {
    button, and the Walk-in / Short Stay quick-booking forms — so none
    of them can create that overlap. excludeId lets a reservation ignore
    its own existing row when re-submitting the same number. */
-function _roomOccupancyClash(num, excludeId) {
+/* ===== ROOM HOLD RULES — the same rules as supabase-rooms.sql
+   (taaza_res_active / taaza_res_lo / taaza_res_hi), so the screen and
+   the database agree on what counts as a clash. The database is the
+   final word (it also catches two people booking at the same moment);
+   these let the screen say no early and show room status.
+   A reservation holds its room while it has a room number and is not
+   checked out or cancelled. It holds check-in up to check-out (a short
+   stay or same-day stay holds its one day). A guest who has arrived
+   (check-in today or earlier) and isn't checked out holds the room
+   until at least tomorrow, even past the planned check-out date —
+   they're still in it. ===== */
+function _ymdAddDays(ymd, n) {
+    var p = String(ymd).split('-');
+    var d = new Date(+p[0], +p[1] - 1, +p[2] + n);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function _resHoldsRoom(r) {
+    return !!r && /^\d+$/.test(String(r.roomNumber == null ? '' : r.roomNumber)) && !r.checkedOut && r.status !== 'Cancelled';
+}
+function _resLo(r) {
+    return /^\d{4}-\d{2}-\d{2}/.test(r.checkIn || '') ? String(r.checkIn).slice(0, 10) : null;
+}
+function _resHi(r, today) {
+    var lo = _resLo(r);
+    if (!lo) return null;
+    var co = String(r.checkOut || '').slice(0, 10);
+    var hi = (r.source === 'shortstay' || !/^\d{4}-\d{2}-\d{2}$/.test(co) || co <= lo) ? _ymdAddDays(lo, 1) : co;
+    if (lo <= today) { var t1 = _ymdAddDays(today, 1); if (t1 > hi) hi = t1; }
+    return hi;
+}
+
+/* The reservation (if any) that a stay in room `num` on cand's dates
+   would clash with. cand = { checkIn, checkOut, source }; with no cand
+   it checks "from today", e.g. for reopening a checked-out room. */
+function _roomOccupancyClash(num, excludeId, cand) {
+    num = Number(num);
     if (!num) return null;
+    var today = todayStr();
+    var c = Object.assign({ roomNumber: num, checkIn: today, checkOut: '' }, cand || {});
+    var lo = _resLo(c) || today, hi = _resHi(c, today) || _ymdAddDays(lo, 1);
     return getData('taaza_reservations').find(function(x) {
-        return x.id !== excludeId && !x.checkedOut && Number(x.roomNumber) === num;
+        if (String(x.id) === String(excludeId) || !_resHoldsRoom(x) || Number(x.roomNumber) !== num) return false;
+        var xlo = _resLo(x), xhi = _resHi(x, today);
+        return xlo && xlo < hi && xhi > lo;
+    }) || null;
+}
+/* The database refused a reservation change (double-booking, or the
+   booking was deleted elsewhere). supabase-sync.js reloads the list so
+   the screen matches the database again; this tells staff why. */
+window.addEventListener('taaza-db-refused', function(e) {
+    if (!e.detail || e.detail.table !== 'taaza_reservations') return;
+    alert('That change to reservation ' + e.detail.id + ' was not saved:\n\n' + e.detail.message);
+});
+
+function _roomClashMessage(num, clash) {
+    var here = _resLo(clash) && _resLo(clash) <= todayStr();
+    return 'Room ' + num + ' is already ' + (here ? 'occupied by ' : 'booked for ') + (clash.fullName || 'another guest') +
+        ' (' + clash.id + ') from ' + clash.checkIn + ' to ' + (clash.checkOut || clash.checkIn) + '. ' +
+        (here ? 'Check them out first or pick a different room.' : 'Pick a different room or dates.');
+}
+
+/* Current state of one room: 'occupied' (a guest has arrived and not
+   checked out — even if they checked in days ago or are past their
+   check-out date), 'reserved' (only future bookings), or 'available'. */
+function _roomStateNow(num, list) {
+    var today = todayStr();
+    var holds = (list || getData('taaza_reservations')).filter(function(r) {
+        return _resHoldsRoom(r) && Number(r.roomNumber) === Number(num) && _resLo(r);
+    });
+    var here = holds.filter(function(r) { return _resLo(r) <= today; })
+        .sort(function(a, b) { return _resLo(b) < _resLo(a) ? -1 : 1; })[0];
+    if (here) return { state: 'occupied', res: here, overstay: String(here.checkOut || '') < today && here.source !== 'shortstay' };
+    var next = holds.sort(function(a, b) { return _resLo(a) < _resLo(b) ? -1 : 1; })[0];
+    return next ? { state: 'reserved', res: next } : { state: 'available', res: null };
+}
+
+/* The stay in room `num` at moment `atIso` — the same rule as
+   taaza_stay_at() in supabase-rooms.sql. Used to link room orders and
+   swim tickets to a reservation id when they're created. */
+function _stayIdForRoom(num, atIso) {
+    if (!num) return null;
+    atIso = atIso || new Date().toISOString();
+    var day = (function(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })(new Date(atIso));
+    var hit = getData('taaza_reservations').filter(function(r) {
+        if (Number(r.roomNumber) !== Number(num) || r.status === 'Cancelled') return false;
+        if (!_resLo(r) || _resLo(r) > day) return false;
+        if (r.roomAssignedAt && r.roomAssignedAt > atIso) return false;
+        if (r.checkedOut) return !!r.checkedOutAt && r.checkedOutAt >= atIso;
+        return true;
+    }).sort(function(a, b) { return String(b.roomAssignedAt || b.createdAt || '') < String(a.roomAssignedAt || a.createdAt || '') ? -1 : 1; })[0];
+    return hit ? hit.id : null;
+}
+
+/* Saves a NEW reservation to the database first and only then (on
+   success) runs `after` — which records it locally, books the advance
+   into Daily Sales, prints, etc. The database refuses a double-booking
+   (supabase-rooms.sql) even when two people book the same room at the
+   same moment, and refuses an id that's already taken instead of
+   overwriting that booking. Needs a connection: offline there's no way
+   to know the room is still free. */
+var _creatingReservation = false;
+function _commitNewReservation(booking, status, after, _retry) {
+    if (_creatingReservation && !_retry) return;
+    var db = window._taazaDB;
+    if (!db || !db.insert || !navigator.onLine) {
+        alert('Can\'t reach the database right now, so this booking can\'t be checked against other bookings.\n\nNothing was saved — connect to the internet and try again.');
+        return;
+    }
+    _creatingReservation = true;
+    booking.createdAt = booking.createdAt || new Date().toISOString();
+    var rec = Object.assign({}, booking, { status: status });
+    db.insert('taaza_reservations', rec.id, rec).then(function(res) {
+        var err = res.error;
+        if (err && err.code === '23505' && (_retry || 0) < 3) {           // id taken — new id, try again
+            booking.id = newReservationId();
+            return _commitNewReservation(booking, status, after, (_retry || 0) + 1);
+        }
+        _creatingReservation = false;
+        if (err) {
+            var msg = String(err.message || err);
+            if (/ROOM_CONFLICT/.test(msg)) alert(msg.replace(/^ROOM_CONFLICT:\s*/, ''));
+            else alert('Could not save the booking: ' + msg + '\n\nNothing was saved. Check the connection and try again.');
+            return;
+        }
+        after();
     });
 }
 
@@ -9147,8 +9329,8 @@ function setReservationRoomNumber(id) {
     var list = getData('taaza_reservations');
     var r = list.find(function(x){ return x.id === id; });
     if (!r) return;
-    var clash = _roomOccupancyClash(num, id);
-    if (clash) { alert('Room ' + num + ' is already assigned to ' + (clash.fullName || clash.id) + ', who hasn\'t checked out yet. Check them out first or pick a different room.'); return; }
+    var clash = _roomOccupancyClash(num, id, r);
+    if (clash) { alert(_roomClashMessage(num, clash)); return; }
     /* Stamps when this stay started using this room number, so that room
        orders placed by whoever had this room number BEFORE this stay
        (e.g. the previous guest, in the very common case of a room number
@@ -12970,6 +13152,7 @@ function _markRoomOrderBilled(id) {
     }
     target.tableNum   = null;
     target.roomNum    = o.roomNum || null;
+    if (o.reservationId) target.reservationId = o.reservationId;
     target.guestName  = o.guestName || '';
     target.note       = o.note || '';
     target.items      = (o.items || []).map(function(i){
@@ -13244,9 +13427,12 @@ function printRoomSwimTicket() {
     var timeStr  = now.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
     var billNum  = 'RST-' + Date.now().toString().slice(-6);
 
+    var stayId = _stayIdForRoom(roomNum);
+    if (!stayId && !confirm('No guest is checked in to Room ' + roomNum + ' right now, so these tickets won\'t be on anyone\'s room bill.\n\nIssue them anyway?')) { _releasePrintLock(); return; }
     var tickets = getData(SWIM_KEY);
     tickets.push({
         billNum:billNum, guestName:guestName, roomNum:roomNum, qty:totalQty, adults:adults, kids:kids, discounted:discounted, total:total, date:todayStr(), time:timeStr,
+        reservationId: stayId || undefined,
         paymentStatus:'Pending' // billed to the room — settled at checkout, not collected here
     });
     saveData(SWIM_KEY, tickets);
@@ -13463,8 +13649,11 @@ function placeRoomOrderFromAdmin() {
         status:    'pending',
         note:      note,
         orderedAt: new Date().toISOString(),
-        source:    'admin'
+        source:    'admin',
+        reservationId: _stayIdForRoom(roomNum) || undefined
     };
+    if (!order.reservationId &&
+        !confirm('No guest is checked in to Room ' + roomNum + ' right now, so this order won\'t be on anyone\'s room bill.\n\nPlace it anyway?')) return;
 
     var orders = getQrOrders();
     orders.push(order);

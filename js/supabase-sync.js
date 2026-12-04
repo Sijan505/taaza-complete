@@ -111,6 +111,25 @@
     _writeOutbox(_readOutbox().filter(function (it) { return !(it.table === table && it.id === id); }));
   }
 
+  // A write the database deliberately refused (supabase-rooms.sql: a
+  // double-booking, or a patch to a deleted reservation). Retrying it can
+  // never succeed, so it must not sit in the outbox forever — drop it and
+  // tell the page (admin.html shows the reason and reloads its copy).
+  function _isRefusal(err) {
+    return !!err && /ROOM_CONFLICT|NOT_FOUND:/.test(err.message || '');
+  }
+  function _announceRefusal(table, id, err) {
+    try {
+      window.dispatchEvent(new CustomEvent('taaza-db-refused', { detail: {
+        table: table, id: id, message: String(err.message || '').replace(/^(ROOM_CONFLICT|NOT_FOUND):\s*/, '')
+      } }));
+    } catch (e) {}
+  }
+  // supabase-rooms.sql not run yet → the patch function doesn't exist.
+  function _rpcMissing(err) {
+    return !!err && (err.code === 'PGRST202' || err.code === '42883' || /Could not find the function/i.test(err.message || ''));
+  }
+
   var _flushingOutbox = false;
   function flushOutbox() {
     if (_flushingOutbox) return;
@@ -124,6 +143,7 @@
       row[pkCol(it.table)] = it.id;
       db.from(it.table).upsert(row).then(function (res) {
         if (!res.error) _dequeueOutbox(it.table, it.id);
+        else if (_isRefusal(res.error)) { _dequeueOutbox(it.table, it.id); _announceRefusal(it.table, it.id, res.error); }
         done();
       }).catch(done);
     });
@@ -160,6 +180,11 @@
     var row = { data: stripScreenshot(data), updated_at: nowIso() };
     row[pkCol(table)] = id;
     return db.from(table).upsert(row).then(function (res) {
+      if (res.error && _isRefusal(res.error)) {
+        _dequeueOutbox(table, id);
+        _announceRefusal(table, id, res.error);
+        return res;
+      }
       if (res.error) {
         if (res.error.code === '42501') {
           console.warn('[Taaza] Supabase RLS policy rejected write — check policies in the dashboard.');
@@ -197,7 +222,47 @@
   // rejects) since safeSet swallows its own errors, matching the old
   // Firestore call sites that relied on that to always proceed past
   // .then()/.catch() chains.
-  window._taazaDB = { save: safeSet, remove: safeDelete, clear: safeClearTable };
+  // Creates a NEW row and fails (instead of overwriting) if that id is
+  // already taken — used for new reservations, so an id collision can
+  // never silently replace another guest's booking. Not queued in the
+  // outbox: the caller needs the database's answer (it may be a
+  // double-booking refusal) before telling staff the booking is saved.
+  // Resolves { error } — never rejects; a network failure comes back as
+  // { error: { message, network: true } }.
+  function safeInsert(table, id, data) {
+    var row = { data: stripScreenshot(data), updated_at: nowIso() };
+    row[pkCol(table)] = id;
+    return db.from(table).insert(row).then(function (res) { return { error: res.error || null }; },
+      function (e) { return { error: { message: String((e && e.message) || e), network: true } }; });
+  }
+
+  // Changes only the given fields of one reservation (taaza_patch_reservation
+  // in supabase-rooms.sql), so two devices editing different fields of the
+  // same booking can't overwrite each other. Until that SQL has been run,
+  // falls back to re-reading the row and saving the merged copy.
+  // Resolves { data, error } — data is the full updated reservation.
+  function patchReservation(id, patch) {
+    patch = stripScreenshot(patch || {});
+    return db.rpc('taaza_patch_reservation', { p_id: String(id), p_patch: patch }).then(function (res) {
+      if (!res.error) return { data: res.data, error: null };
+      if (!_rpcMissing(res.error)) {
+        if (_isRefusal(res.error)) _announceRefusal('taaza_reservations', id, res.error);
+        return { data: null, error: res.error };
+      }
+      return db.from('taaza_reservations').select('data').eq('id', String(id)).maybeSingle().then(function (r) {
+        if (r.error) return { data: null, error: r.error };
+        if (!r.data) return { data: null, error: { message: 'NOT_FOUND: Reservation ' + id + ' no longer exists.' } };
+        var merged = Object.assign({}, r.data.data, patch);
+        return db.from('taaza_reservations').upsert({ id: String(id), data: merged, updated_at: nowIso() }).then(function (u) {
+          if (u.error && _isRefusal(u.error)) _announceRefusal('taaza_reservations', id, u.error);
+          return { data: u.error ? null : merged, error: u.error || null };
+        });
+      });
+    }, function (e) { return { data: null, error: { message: String((e && e.message) || e), network: true } }; });
+  }
+
+  window._taazaDB = { save: safeSet, remove: safeDelete, clear: safeClearTable,
+                      insert: safeInsert, patchReservation: patchReservation, client: db };
 
   // Flush any reservations queued before Supabase finished loading
   if (window._taazaPendingRes && window._taazaPendingRes.length) {
@@ -339,15 +404,22 @@
   // ===========================================================
   if (PAGE === 'booking') {
     // Intercept every write to taaza_reservations and push to Supabase
+    // Only the rows this write actually added or changed. Re-sending the
+    // whole local list (the old behaviour) pushed this browser's possibly
+    // out-of-date copy of every other reservation back to the database,
+    // undoing changes made elsewhere — e.g. reverting a check-out.
     var _origSetItemBooking = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
+      var prevRaw = (this === window.localStorage && key === 'taaza_reservations') ? this.getItem(key) : null;
       _origSetItemBooking.call(this, key, value);
       if (this !== window.localStorage || key !== 'taaza_reservations') return;
       try {
         var items = JSON.parse(value);
         if (!Array.isArray(items)) return;
+        var prevMap = {};
+        try { (JSON.parse(prevRaw || '[]') || []).forEach(function (p) { if (p && p.id) prevMap[p.id] = JSON.stringify(p); }); } catch (e) {}
         items.forEach(function (item) {
-          if (item.id) safeSet('taaza_reservations', item.id, item);
+          if (item && item.id && prevMap[item.id] !== JSON.stringify(item)) safeSet('taaza_reservations', item.id, item);
         });
       } catch (e) {}
     };
@@ -668,6 +740,35 @@
     // room order reverting from served to pending, or a settled
     // reservation reverting to Pending). Falls back to upserting
     // everything only when there's no usable previous array to diff.
+    // An edit to an existing reservation sends only the fields that changed
+    // (see patchReservation), so this device's copy of the OTHER fields —
+    // which the staff app or another device may have just changed — is
+    // never written back over them. Network failures fall back to the
+    // outbox with the full row, as before.
+    function saveReservationChanges(item, prev) {
+      var patch = {}, any = false;
+      Object.keys(item).forEach(function (k) {
+        if (k === 'paymentScreenshot') return;
+        if (JSON.stringify(item[k]) !== JSON.stringify(prev[k])) { patch[k] = item[k] === undefined ? null : item[k]; any = true; }
+      });
+      Object.keys(prev).forEach(function (k) {
+        if (k !== 'paymentScreenshot' && !(k in item)) { patch[k] = null; any = true; }
+      });
+      if (!any) return;
+      patchReservation(item.id, patch).then(function (res) {
+        if (res.error && res.error.network) _enqueueOutbox('taaza_reservations', item.id, item);
+        else if (res.error && !_isRefusal(res.error)) console.error('[Taaza] reservation update failed:', item.id, res.error);
+      });
+    }
+
+    // A refused reservation write (double-booking) leaves this device's
+    // copy showing a change the database doesn't have — reload it.
+    window.addEventListener('taaza-db-refused', function (e) {
+      if (e.detail && e.detail.table === 'taaza_reservations') {
+        setTimeout(function () { refreshCollection('taaza_reservations', { sortByCreatedAtDesc: true, preserveScreenshot: true }); }, 300);
+      }
+    });
+
     function syncCollectionKey(key, data, prevRaw) {
       if (!Array.isArray(data)) return;
       var prev = null;
@@ -682,7 +783,9 @@
       data.forEach(function (item) {
         if (!item || !item.id) return;
         newIds[item.id] = true;
-        if (prevMap[item.id] !== JSON.stringify(item)) safeSet(key, item.id, item);
+        if (prevMap[item.id] === JSON.stringify(item)) return;
+        if (key === 'taaza_reservations' && prevMap[item.id]) { saveReservationChanges(item, JSON.parse(prevMap[item.id])); return; }
+        safeSet(key, item.id, item);
       });
       prev.forEach(function (item) {
         if (item && item.id && !newIds[item.id]) safeDelete(key, item.id);

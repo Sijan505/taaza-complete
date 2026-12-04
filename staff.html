@@ -187,6 +187,47 @@ input,textarea{font-family:inherit;font-size:16px}
 .eb-btns .btn-gold{flex:1}
 .eb-cancel{padding:16px 18px;border-radius:14px;font-weight:700;background:#fff;color:var(--ink-2);border:1.5px solid var(--line)}
 
+/* ---------- Rooms / bookings ---------- */
+.rcard{position:relative;border-radius:var(--r-lg);padding:14px;min-height:128px;text-align:left;display:flex;flex-direction:column;background:var(--card);box-shadow:var(--shadow);border:2px dashed rgba(30,58,42,.15)}
+.rcard .num{font-family:'Playfair Display',serif;font-size:1.7rem;font-weight:700;line-height:1}
+.rcard .lbl{font-size:.68rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin-bottom:4px}
+.rcard .who{font-weight:700;font-size:.9rem;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rcard .meta{font-size:.74rem;opacity:.8;margin-top:2px}
+.rcard .state{margin-top:auto;padding-top:8px;display:inline-flex;align-items:center;gap:6px;font-size:.76rem;font-weight:800;color:var(--ok)}
+.rcard .state:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.rcard.occ{border:0;color:#fff;background:linear-gradient(150deg,var(--forest-700),var(--forest-800))}
+.rcard.occ .lbl{color:rgba(255,255,255,.6)} .rcard.occ .state{color:var(--gold-2)}
+.rcard.over{border:0;color:#fff;background:linear-gradient(150deg,#8a2c1d,#5c1a10)} .rcard.over .lbl{color:rgba(255,255,255,.6)} .rcard.over .state{color:#ffd2c7}
+.rcard.resv{border:2px solid rgba(217,139,25,.45);background:#fffaf0} .rcard.resv .state{color:var(--amber)}
+.newbk{display:block;width:100%;margin-top:14px;padding:13px;border-radius:14px;font-weight:800;color:var(--forest-900);background:linear-gradient(135deg,var(--gold-2),var(--gold))}
+.res-c{background:var(--card);border-radius:var(--r-md);padding:13px 14px;margin-bottom:10px;box-shadow:var(--shadow);border-left:5px solid var(--gold);text-align:left;width:100%;display:block}
+.res-c.out{border-left-color:var(--ink-3);opacity:.75}
+.form{padding-bottom:20px}
+.fsec{font-size:.72rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--forest-600);margin:18px 4px 8px}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fgrid .full{grid-column:1/-1}
+.fld label{display:block;font-size:.78rem;font-weight:700;color:var(--ink-2);margin:0 2px 5px}
+.fld input,.fld select,.fld textarea{width:100%;padding:12px 13px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink);outline:none;font-size:16px}
+.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--gold)}
+.fld input[readonly]{background:var(--ivory);color:var(--ink-2)}
+.typeseg{display:flex;background:#fff;border-radius:14px;padding:4px;box-shadow:var(--shadow)}
+.typeseg button{flex:1;padding:11px 6px;border-radius:10px;font-weight:700;font-size:.85rem;color:var(--ink-2)}
+.typeseg button.on{background:var(--forest-700);color:#fff}
+.sum{background:#fff;border-radius:var(--r-md);padding:12px 14px;box-shadow:var(--shadow);margin-top:14px}
+.sum div{display:flex;justify-content:space-between;padding:4px 0;font-size:.9rem;color:var(--ink-2)}
+.sum div.big{font-size:1.05rem;color:var(--ink);font-weight:800;border-top:1px solid var(--line);margin-top:4px;padding-top:8px}
+.ferr{color:var(--red);font-weight:700;font-size:.85rem;margin:12px 4px 0;min-height:1em}
+.dl{background:#fff;border-radius:14px;padding:4px 14px;margin-bottom:10px}
+.dl div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:.9rem}
+.dl div:last-child{border-bottom:0}
+.dl span{color:var(--ink-3)} .dl b{text-align:right}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.acts button{padding:13px 8px;border-radius:12px;font-weight:800;font-size:.86rem;background:#fff;color:var(--forest-700);border:1.5px solid var(--line)}
+.acts button.pri{background:var(--forest-700);color:#fff;border-color:var(--forest-700)}
+.acts button.gold{background:linear-gradient(135deg,var(--gold-2),var(--gold));color:var(--forest-900);border:0}
+.acts button.warn{color:var(--red);border-color:rgba(194,65,45,.35)}
+.acts button[disabled]{opacity:.5}
+
 /* ---------- Me ---------- */
 .card{background:var(--card);border-radius:var(--r-lg);padding:18px;box-shadow:var(--shadow);margin-bottom:14px}
 .card h4{margin:0 0 6px;font-size:1rem}
@@ -241,6 +282,7 @@ input,textarea{font-family:inherit;font-size:16px}
 <nav class="nav hidden" id="nav">
   <button data-go="tables" onclick="go('tables')"><i>🍽️</i>Tables</button>
   <button data-go="live" onclick="go('live')"><i>🔔</i>Live<span class="badge hidden" id="liveBadge">0</span></button>
+  <button data-go="rooms" onclick="go('rooms')"><i>🛏️</i>Rooms</button>
   <button data-go="bills" onclick="go('bills')"><i>🧾</i>Bills</button>
   <button data-go="me" onclick="go('me')"><i>👤</i>Me</button>
 </nav>
@@ -280,6 +322,10 @@ var bills = [];                 /* dine-in taaza_daily_sales rows for billsDate 
 var billsDate = null;           /* YYYY-MM-DD (local), set on first open */
 var billsLoading = false;
 var edit = null;                /* open Edit Bill: {id, rec, items, orig, discount, q, saving} */
+var reservations = {};          /* id -> reservation (taaza_reservations, all) */
+var resLoaded = false;
+var bk = null;                  /* booking form state (route 'booking') */
+var stay = null;                /* open booking detail: {id, ex, busy, loading} */
 
 /* ---------------- helpers ---------------- */
 function $(id) { return document.getElementById(id); }
@@ -388,6 +434,11 @@ function connect() {
         if (p.eventType === 'DELETE') { orders = orders.filter(function (o) { return o.id !== p.old.id; }); rerender(); return; }
         upsertOrder(p.new.data); checkNewOrders(); rerender();
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'taaza_reservations' }, function (p) {
+        if (p.eventType === 'DELETE') delete reservations[p.old.id];
+        else if (p.new && p.new.data) reservations[p.new.id] = Object.assign({}, p.new.data, { id: p.new.data.id || p.new.id });
+        onReservationsChanged(p.eventType === 'DELETE' ? p.old.id : p.new.id);
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'taaza_daily_sales' }, function (p) {
         if (p.eventType === 'DELETE') { bills = bills.filter(function (b) { return String(b.id) !== String(p.old.id); }); }
         else upsertBill(p.new.id, p.new.data);
@@ -425,6 +476,7 @@ function refreshAll() {
     checkNewOrders(); rerender();
   });
   if (route === 'bills') loadBills();
+  loadReservations();
 }
 function cacheTables() { try { localStorage.setItem('taaza_table_orders', JSON.stringify(tables)); } catch (e) {} }
 function setMenu(list) {
@@ -464,7 +516,7 @@ function go(r) {
   route = r;
   if (r === 'live') { unseenLive = 0; updateBadge(); }
   if (location.hash !== '#' + r) history.replaceState(null, '', '#' + r);
-  document.querySelectorAll('.nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.go === r || (r === 'order' && b.dataset.go === 'tables')); });
+  document.querySelectorAll('.nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.go === r || (r === 'order' && b.dataset.go === 'tables') || (r === 'booking' && b.dataset.go === 'rooms')); });
   window.scrollTo(0, 0);
   render();
 }
@@ -472,14 +524,18 @@ function rerender() {
   if (route === 'tables' || route === 'live') render();
   else if (route === 'order') renderOrderHeader();
   else if (route === 'bills') renderBillsList();   /* never closes an open Edit Bill sheet */
+  else if (route === 'rooms') renderRoomsBody();   /* never closes an open booking sheet */
 }
 function render() {
   $('sheetHost').innerHTML = '';
-  edit = null;
+  edit = null; stay = null;
+  if (route !== 'booking') bk = null;
   if (route === 'tables') renderTables();
   else if (route === 'order') renderOrder();
   else if (route === 'live') renderLive();
   else if (route === 'bills') renderBills();
+  else if (route === 'rooms') renderRooms();
+  else if (route === 'booking') renderBookingForm();
   else if (route === 'me') renderMe();
   renderCartBar();
 }
@@ -529,10 +585,12 @@ function renderTables() {
     TAAZA_ROOM_NUMBERS.forEach(function (r) {
       var roomOrders = orders.filter(function (o) { return o.type === 'room' && Number(o.roomNum) === r; });
       var open = roomOrders.filter(function (o) { return o.status !== 'served'; }).length;
-      html += '<button class="tcard ' + (open ? 'busy' : '') + '" onclick="openTarget(\'room\',' + r + ')">' +
-        '<span class="lbl">Room</span><span class="num">' + r + '</span><span class="plus">+</span>' +
+      var rs_ = roomState(r), here = rs_.state === 'occupied';
+      html += '<button class="tcard ' + (here ? 'busy' : '') + '" onclick="openTarget(\'room\',' + r + ')"' + (here ? '' : ' style="opacity:.6"') + '>' +
+        '<span class="lbl">Room</span><span class="num">' + r + '</span>' + (here ? '<span class="plus">+</span>' : '') +
+        (here ? '<span class="meta" style="margin-top:8px;font-weight:700">' + esc(rs_.res.fullName || 'Guest') + '</span>' : '') +
         (roomOrders.length ? '<span class="meta">' + roomOrders.length + ' order' + (roomOrders.length > 1 ? 's' : '') + ' today</span>' : '') +
-        '<span class="state">' + (open ? open + ' in progress' : 'Room service') + '</span>' +
+        '<span class="state">' + (!here ? 'No guest checked in' : open ? open + ' in progress' : 'Room service') + '</span>' +
       '</button>';
     });
   }
@@ -544,6 +602,12 @@ function setMode(m) { mode = m; render(); }
 
 /* ---------------- ORDER ---------------- */
 function openTarget(kind, num) {
+  /* Room service goes on a guest's room bill (by reservation id), so a
+     room with nobody checked in can't take an order. */
+  if (kind === 'room' && roomState(num).state !== 'occupied') {
+    toast(resLoaded ? 'No guest is checked in to Room ' + num + '. Book or check them in from the Rooms tab first.' : 'Loading rooms… try again in a moment.', 'alert', 4000);
+    return;
+  }
   if (target && (target.kind !== kind || target.num !== num) && cart.length &&
       !confirm('You have items for ' + targetLabel() + ' not sent yet. Discard them?')) return;
   if (!target || target.kind !== kind || target.num !== num) { cart = []; cartNote = ''; }
@@ -585,7 +649,9 @@ function renderOrderHeader() {
     }
   } else {
     var ro = orders.filter(function (o) { return o.type === 'room' && Number(o.roomNum) === target.num; });
-    extra = '<div class="billbox">🛏️ Room service · ' + ro.length + ' order' + (ro.length === 1 ? '' : 's') + ' today</div>';
+    var gs = roomState(target.num);
+    extra = '<div class="billbox">🛏️ ' + (gs.res ? esc(gs.res.fullName || 'Guest') + ' · ' + esc(gs.res.id) + ' · ' : '') +
+      'Room service · ' + ro.length + ' order' + (ro.length === 1 ? '' : 's') + ' today</div>';
   }
   var keepFocus = document.activeElement && document.activeElement.id === 'q';
   $('topbar').innerHTML = topbar(target.kind === 'room' ? 'Room service' : 'Dine in', targetLabel(), {
@@ -711,6 +777,16 @@ function sendOrder() {
     orderedAt: new Date().toISOString(),
     source: 'staff', placedBy: me.name
   };
+  if (t.kind === 'room') {
+    var st = roomState(t.num);
+    if (st.state !== 'occupied') {
+      sending = false; renderSheet();
+      toast('Room ' + t.num + ' has no guest checked in any more — order not sent.', 'alert', 4000);
+      return;
+    }
+    order.reservationId = st.res.id;          /* the bill follows the booking, never the room number */
+    order.guestName = st.res.fullName || '';
+  }
 
   var step = t.kind === 'room' ? Promise.resolve(true) : freshTable(t.num).then(function (tb) {
     if (tableStatus(tb) === 'billing' &&
@@ -1144,6 +1220,765 @@ function saveEditBill() {
   });
 }
 
+/* =================================================================
+   ROOMS & BOOKINGS
+   Reads and writes the SAME rows as the web admin (taaza_reservations,
+   one row per booking, id = reservation id) — never a copy. Live both
+   ways through realtime. The rules below mirror admin.html and
+   supabase-rooms.sql; the database is the final word on double-booking
+   (it refuses a clash even when two people book at the same moment).
+   Money side-effects (Daily Sales room charges, settling room orders
+   and swim tickets, loyalty points) are ported 1:1 from admin.html's
+   saveReservation / markBalancePaid / checkOutReservationRoom /
+   saveResBillChanges so the web and the app record identical data.
+   ================================================================= */
+var WALKIN_ROOMS = [{ v: 'AC Room', rate: 1500, t: 'AC Room — Rs. 1,500/night' }, { v: 'Banquet Hall', rate: 5000, t: 'Banquet Hall — Rs. 5,000/day' }, { v: 'Custom Amount', t: 'Custom amount' }];
+var SHORT_ROOMS  = [{ v: 'AC Room', rate: 1200, t: 'AC Room — Rs. 1,200' }, { v: 'Non-AC Room', rate: 1000, t: 'Non-AC Room — Rs. 1,000' }, { v: 'Custom Amount', t: 'Custom amount' }];
+var TYPE_LABEL   = { walkin: 'Walk-in', shortstay: 'Short Stay', booking: 'Regular booking' };
+
+function addDays(ymd, n) { var p = String(ymd).split('-'); return localDate(new Date(+p[0], +p[1] - 1, +p[2] + n)); }
+function resType(r) { return r.source === 'walkin' ? 'walkin' : r.source === 'shortstay' ? 'shortstay' : 'booking'; }
+function resHolds(r) { return !!r && /^\d+$/.test(String(r.roomNumber == null ? '' : r.roomNumber)) && !r.checkedOut && r.status !== 'Cancelled'; }
+function resLo(r) { return /^\d{4}-\d{2}-\d{2}/.test(r.checkIn || '') ? String(r.checkIn).slice(0, 10) : null; }
+function resHi(r, today) {
+  var lo = resLo(r); if (!lo) return null;
+  var co = String(r.checkOut || '').slice(0, 10);
+  var hi = (r.source === 'shortstay' || !/^\d{4}-\d{2}-\d{2}$/.test(co) || co <= lo) ? addDays(lo, 1) : co;
+  if (lo <= today) { var t1 = addDays(today, 1); if (t1 > hi) hi = t1; }
+  return hi;
+}
+function resList() { return Object.keys(reservations).map(function (k) { return reservations[k]; }); }
+/* The booking a stay in `num` on cand's dates would clash with, if any. */
+function roomClash(num, cand, excludeId) {
+  num = Number(num); if (!num) return null;
+  var today = localDate(), lo = resLo(cand) || today, hi = resHi(cand, today) || addDays(lo, 1);
+  return resList().find(function (x) {
+    if (String(x.id) === String(excludeId) || !resHolds(x) || Number(x.roomNumber) !== num) return false;
+    var xlo = resLo(x); return xlo && xlo < hi && resHi(x, today) > lo;
+  }) || null;
+}
+function clashMsg(num, c) {
+  var here = resLo(c) && resLo(c) <= localDate();
+  return 'Room ' + num + ' is already ' + (here ? 'occupied by ' : 'booked for ') + (c.fullName || 'another guest') + ' (' + c.id + ') from ' +
+    c.checkIn + ' to ' + (c.checkOut || c.checkIn) + '. ' + (here ? 'Check them out first or pick another room.' : 'Pick another room or dates.');
+}
+/* occupied = arrived and not checked out (however long ago, even past
+   check-out date) · reserved = only future bookings · available. */
+function roomState(num) {
+  var today = localDate();
+  var holds = resList().filter(function (r) { return resHolds(r) && Number(r.roomNumber) === Number(num) && resLo(r); });
+  var here = holds.filter(function (r) { return resLo(r) <= today; }).sort(function (a, b) { return resLo(b) < resLo(a) ? -1 : 1; })[0];
+  if (here) return { state: 'occupied', res: here, overstay: String(here.checkOut || '') < today && here.source !== 'shortstay' };
+  var next = holds.sort(function (a, b) { return resLo(a) < resLo(b) ? -1 : 1; })[0];
+  return next ? { state: 'reserved', res: next } : { state: 'available', res: null };
+}
+function payKind(m) { return /online|esewa|fonepay|khalti|bank|card|qr|paid \(/i.test(m || '') ? 'Online' : 'Cash'; }
+function newResId() {
+  var d = new Date(), abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = '', buf = crypto.getRandomValues(new Uint8Array(4));
+  for (var i = 0; i < 4; i++) r += abc[buf[i] % abc.length];
+  return 'RES-' + String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-' + r;
+}
+function hhmm(d) { return (d || new Date()).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
+function dbErrText(e) { return String((e && e.message) || e || 'unknown error').replace(/^(ROOM_CONFLICT|NOT_FOUND):\s*/, ''); }
+
+/* ---------- loading ---------- */
+function fetchAll(table, build) {
+  var all = [];
+  function page(from) {
+    return build().range(from, from + 999).then(function (r) {
+      if (r.error) throw r.error;
+      all = all.concat(r.data || []);
+      return (r.data || []).length < 1000 ? all : page(from + 1000);
+    });
+  }
+  return page(0);
+}
+var _resLoading = false;
+function loadReservations() {
+  if (!sbc || _resLoading) return;
+  _resLoading = true;
+  fetchAll('taaza_reservations', function () { return sbc.from('taaza_reservations').select('id,data').order('id'); }).then(function (rows) {
+    var next = {};
+    rows.forEach(function (row) { if (row.data) next[row.id] = Object.assign({}, row.data, { id: row.data.id || row.id }); });
+    reservations = next; resLoaded = true; _resLoading = false;
+    onReservationsChanged(null);
+  }).catch(function (e) { _resLoading = false; console.error('[Taaza] reservations load failed', e); });
+}
+function onReservationsChanged(id) {
+  if (route === 'rooms') renderRoomsBody();
+  else if (route === 'tables' && mode === 'rooms') renderTables();
+  else if (route === 'order' && target && target.kind === 'room') renderOrderHeader();
+  if (stay && !stay.busy && (id == null || String(id) === String(stay.id))) {
+    if (!reservations[stay.id]) { closeStay(); toast('That booking was deleted on another device.', 'alert', 4000); }
+    else renderStay();
+  }
+}
+
+/* ---------- ROOMS view ---------- */
+function renderRooms() {
+  $('topbar').innerHTML = topbar('Reservations', 'Rooms', { extra: '<button class="newbk" onclick="openBookingForm()">＋ New booking</button>' });
+  $('view').innerHTML = '<div id="roomsBody"></div>';
+  renderRoomsBody();
+  if (!resLoaded) loadReservations();
+}
+function renderRoomsBody() {
+  var el = $('roomsBody'); if (!el) return;
+  if (!resLoaded) { el.innerHTML = '<div class="empty"><span class="spin"></span><br><br>Loading rooms…</div>'; return; }
+  var today = localDate(), occ = 0, rsv = 0;
+  var grid = TAAZA_ROOM_NUMBERS.map(function (n) {
+    var st = roomState(n), r = st.res;
+    if (st.state === 'occupied') occ++; else if (st.state === 'reserved') rsv++;
+    var cls = st.state === 'occupied' ? (st.overstay ? 'over' : 'occ') : st.state === 'reserved' ? 'resv' : '';
+    var label = st.state === 'occupied' ? (st.overstay ? 'Past check-out' : 'Occupied') : st.state === 'reserved' ? 'Reserved' : 'Available';
+    var meta = !r ? 'Tap to book' : st.state === 'occupied'
+      ? (r.source === 'shortstay' ? 'Short stay · ' + esc(r.duration || '') : 'Since ' + esc(r.checkIn) + ' · out ' + esc(r.checkOut || ''))
+      : 'From ' + esc(r.checkIn) + (r.checkOut && r.checkOut !== r.checkIn ? ' to ' + esc(r.checkOut) : '');
+    return '<button class="rcard ' + cls + '" onclick="' + (r ? 'openStay(\'' + enc(r.id) + '\')' : 'openBookingForm(null,' + n + ')') + '">' +
+      '<span class="lbl">Room</span><span class="num">' + n + '</span>' +
+      (r ? '<span class="who">' + esc(r.fullName || 'Guest') + '</span>' : '') +
+      '<span class="meta">' + meta + '</span><span class="state">' + label + '</span></button>';
+  }).join('');
+  var all = resList();
+  var upcoming = all.filter(function (r) { return !r.checkedOut && r.status !== 'Cancelled' && (!resHolds(r) || (resLo(r) && resLo(r) > today)); })
+    .sort(function (a, b) { return String(a.checkIn) < String(b.checkIn) ? -1 : 1; });
+  var recent = all.filter(function (r) { return r.checkedOut && r.checkedOutAt && (Date.now() - new Date(r.checkedOutAt).getTime()) < 3 * 86400000; })
+    .sort(function (a, b) { return String(b.checkedOutAt) < String(a.checkedOutAt) ? -1 : 1; }).slice(0, 12);
+  function card(r, out) {
+    return '<button class="res-c' + (out ? ' out' : '') + '" onclick="openStay(\'' + enc(r.id) + '\')">' +
+      '<div class="o-h"><b>' + esc(r.fullName || 'Guest') + '</b><span class="pill">' + esc(TYPE_LABEL[resType(r)]) + '</span><time>' + esc(r.id) + '</time></div>' +
+      '<div class="o-items">' + (r.roomNumber ? 'Room ' + esc(r.roomNumber) : '<b style="color:var(--amber)">No room assigned</b>') + ' · ' +
+        esc(r.checkIn || '') + (r.source !== 'shortstay' && r.checkOut ? ' → ' + esc(r.checkOut) : '') + (out ? ' · checked out ' + ago(r.checkedOutAt) : '') + '</div>' +
+      '<div class="o-f"><span>' + esc(r.status || '') + '</span><b>' + rs(r.total) + '</b></div></button>';
+  }
+  el.innerHTML =
+    '<div class="stats"><div class="stat"><b>' + (TAAZA_ROOM_NUMBERS.length - occ) + '</b><span>Free now</span></div>' +
+    '<div class="stat"><b>' + occ + '</b><span>Occupied</span></div><div class="stat"><b>' + rsv + '</b><span>Reserved</span></div></div>' +
+    '<div class="grid">' + grid + '</div>' +
+    (upcoming.length ? '<div class="sec-h">Upcoming & unassigned</div>' + upcoming.map(function (r) { return card(r); }).join('') : '') +
+    (recent.length ? '<div class="sec-h">Checked out (last 3 days)</div>' + recent.map(function (r) { return card(r, true); }).join('') : '');
+}
+
+/* ---------- booking form (new + edit) ---------- */
+function openBookingForm(editId, roomNum) {
+  var today = localDate();
+  if (editId) {
+    var r = reservations[editId]; if (!r) { toast('Booking not found.', 'alert'); return; }
+    var t = resType(r), list = t === 'shortstay' ? SHORT_ROOMS : WALKIN_ROOMS;
+    var known = list.some(function (o) { return o.v === r.roomType && o.rate === Number(r.roomRate); });
+    bk = { mode: 'edit', id: r.id, type: t, name: r.fullName || '', phone: r.phone || '', email: r.email || '', guests: String(r.guests || ''),
+      roomType: known ? r.roomType : 'Custom Amount', customRate: known ? '' : String(r.roomRate || ''), duration: r.duration || '',
+      room: r.roomNumber ? String(r.roomNumber) : '', checkIn: r.checkIn || today, checkOut: r.checkOut || today,
+      discount: String(r.discount || 0), svc: String(r.serviceCharge || 0), deposit: String(r.deposit || 0),
+      pay: payKind(r.paymentMethod), status: r.status || '', notes: r.notes || '', err: '', saving: false };
+  } else {
+    bk = { mode: 'new', type: 'walkin', name: '', phone: '', email: '', guests: '', roomType: '', customRate: '', duration: '',
+      room: roomNum ? String(roomNum) : '', checkIn: today, checkOut: addDays(today, 1), discount: '0', svc: '0', deposit: '0',
+      pay: '', status: 'Walk-in', notes: '', err: '', saving: false };
+  }
+  stay = null; $('sheetHost').innerHTML = '';
+  route = 'booking'; history.replaceState(null, '', '#booking'); window.scrollTo(0, 0);
+  render();
+}
+function bkSetType(t) {
+  if (bk.mode !== 'new' || bk.type === t) return;
+  var today = localDate();
+  bk.type = t; bk.roomType = ''; bk.customRate = ''; bk.err = '';
+  if (t === 'shortstay') { bk.checkIn = today; bk.checkOut = today; bk.status = 'Pending'; }
+  else if (t === 'booking') { if (bk.checkIn <= today) { bk.checkIn = addDays(today, 1); bk.checkOut = addDays(today, 2); } bk.status = 'Pending'; }
+  else { bk.checkIn = today; bk.checkOut = addDays(today, 1); bk.status = 'Walk-in'; }
+  renderBookingForm();
+}
+function bkRate() {
+  if (bk.roomType === 'Custom Amount') return parseInt(bk.customRate || '0', 10) || 0;
+  var o = (bk.type === 'shortstay' ? SHORT_ROOMS : WALKIN_ROOMS).find(function (x) { return x.v === bk.roomType; });
+  return o ? o.rate : 0;
+}
+function bkNights() {
+  if (bk.type === 'shortstay') return 1;
+  if (!bk.checkIn || !bk.checkOut) return 0;
+  return Math.round((new Date(bk.checkOut) - new Date(bk.checkIn)) / 86400000);
+}
+/* Same arithmetic as admin's _walkInCalc / _shortStayCalc. */
+function bkCalc() {
+  var nights = bkNights(), rate = bkRate();
+  var roomSub = bk.type === 'shortstay' ? rate : (nights > 0 ? nights * rate : 0);
+  var subtotal = roomSub;
+  var discount = Math.min(subtotal, Math.max(0, parseInt(bk.discount || '0', 10) || 0));
+  var svc = Math.max(0, parseInt(bk.svc || '0', 10) || 0);
+  return { nights: nights, rate: rate, roomSub: roomSub, subtotal: subtotal, discount: discount, svc: svc, total: subtotal - discount + svc };
+}
+function bkCand() {
+  return { checkIn: bk.type === 'shortstay' ? bk.checkIn : bk.checkIn, checkOut: bk.type === 'shortstay' ? bk.checkIn : bk.checkOut, source: bk.type };
+}
+function bkField(k, v) {
+  bk[k] = v; bk.err = '';
+  if (k === 'status' && v === 'Fully Paid' && bk.mode === 'new') { bk.deposit = String(bkCalc().total || 0); var d = $('bk-deposit'); if (d) d.value = bk.deposit; }
+  if (k === 'checkIn' && bk.type !== 'shortstay' && bk.checkOut <= v) { bk.checkOut = addDays(v, 1); var co = $('bk-checkOut'); if (co) co.value = bk.checkOut; }
+  if (k === 'roomType') { var cw = $('bk-customWrap'); if (cw) cw.classList.toggle('hidden', v !== 'Custom Amount'); }
+  if (k === 'checkIn' || k === 'checkOut' || k === 'room') renderBkRooms();
+  renderBkSummary();
+}
+function renderBookingForm() {
+  if (!bk) { go('rooms'); return; }
+  var isNew = bk.mode === 'new', t = bk.type, list = t === 'shortstay' ? SHORT_ROOMS : WALKIN_ROOMS;
+  var title = isNew ? 'New booking' : 'Edit ' + bk.id;
+  $('topbar').innerHTML = '<div class="tb-row"><button class="tb-back" onclick="leaveBookingForm()" aria-label="Back">←</button>' +
+    '<div class="tb-title"><small>' + (isNew ? 'Rooms' : esc(TYPE_LABEL[t])) + '</small><h2>' + esc(title) + '</h2></div></div>';
+  function inp(k, label, type, extra) {
+    return '<div class="fld ' + ((extra && extra.cls) || '') + '"><label>' + label + '</label><input id="bk-' + k + '" type="' + (type || 'text') + '" value="' + esc(bk[k]) + '"' +
+      ((extra && extra.attrs) || '') + ' oninput="bkField(\'' + k + '\', this.value)"></div>';
+  }
+  function sel(k, label, opts, cls) {
+    return '<div class="fld ' + (cls || '') + '"><label>' + label + '</label><select id="bk-' + k + '" onchange="bkField(\'' + k + '\', this.value)">' +
+      opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(bk[k]) === String(o[0]) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>';
+  }
+  var statusOpts = [[t === 'walkin' ? 'Walk-in' : 'Pending', t === 'walkin' ? 'Walk-in (pending payment)' : 'Pending payment'], ['Advance Paid', t === 'shortstay' ? 'Partially paid' : 'Advance paid'], ['Fully Paid', 'Fully paid']];
+  var html = '<div class="form">' +
+    (isNew ? '<div class="typeseg">' + ['walkin', 'shortstay', 'booking'].map(function (k) {
+      return '<button class="' + (t === k ? 'on' : '') + '" onclick="bkSetType(\'' + k + '\')">' + (k === 'walkin' ? '🚶 Walk-in' : k === 'shortstay' ? '⏱ Short stay' : '📅 Regular') + '</button>';
+    }).join('') + '</div>' : '') +
+    '<div class="fsec">Guest</div><div class="fgrid">' +
+      inp('name', 'Full name *', 'text', { cls: 'full', attrs: ' autocomplete="off"' }) +
+      inp('phone', 'Phone *', 'tel', { attrs: ' inputmode="tel"' }) +
+      sel('guests', 'Guests' + (t === 'shortstay' ? '' : ' *'), [['', 'Select'], ['1', '1 guest'], ['2', '2 guests'], ['3', '3 guests'], ['4', '4 guests'], ['5+', '5 or more']]) +
+      inp('email', 'Email (optional)', 'email', { cls: 'full' }) +
+    '</div>' +
+    '<div class="fsec">Stay</div><div class="fgrid">' +
+      (t === 'shortstay'
+        ? inp('checkIn', 'Date *', 'date') + sel('duration', 'Duration *', [['', 'Select'], ['2 Hours', '2 hours'], ['3 Hours', '3 hours']])
+        : inp('checkIn', 'Check-in *', 'date') + inp('checkOut', 'Check-out *', 'date')) +
+      (isNew ? sel('roomType', 'Room type & rate *', [['', 'Select']].concat(list.map(function (o) { return [o.v, o.t]; })), 'full') +
+        '<div class="fld full' + (bk.roomType === 'Custom Amount' ? '' : ' hidden') + '" id="bk-customWrap"><label>Custom rate (Rs.' + (t === 'shortstay' ? '' : '/night') + ') *</label>' +
+        '<input id="bk-customRate" type="number" inputmode="numeric" min="1" value="' + esc(bk.customRate) + '" oninput="bkField(\'customRate\', this.value)"></div>'
+        : '<div class="fld full"><label>Room type & rate</label><input readonly value="' + esc(reservations[bk.id].roomType || '') + ' · ' + rs(reservations[bk.id].roomRate) + '"></div>') +
+      '<div class="fld full"><label>Room number' + (t === 'booking' ? ' (can assign later)' : '') + '</label><select id="bk-room" onchange="bkField(\'room\', this.value)"></select></div>' +
+    '</div>' +
+    '<div class="fsec">Payment</div><div class="fgrid">' +
+      inp('discount', 'Discount (Rs.)', 'number', { attrs: ' inputmode="numeric" min="0"' }) +
+      inp('svc', 'Service charge (Rs.)', 'number', { attrs: ' inputmode="numeric" min="0"' }) +
+      (isNew ? inp('deposit', 'Advance received (Rs.)', 'number', { attrs: ' inputmode="numeric" min="0"' }) +
+        sel('pay', 'Payment method *', [['', 'Select'], ['Cash', 'Cash'], ['Online', 'Online']]) +
+        sel('status', 'Status *', statusOpts, 'full')
+        : '<div class="fld full"><label>Payments</label><input readonly value="Paid so far ' + rs(reservations[bk.id].deposit) + ' — use Record payment / Mark paid"></div>') +
+      '<div class="fld full"><label>Notes</label><textarea id="bk-notes" rows="2" oninput="bkField(\'notes\', this.value)">' + esc(bk.notes) + '</textarea></div>' +
+    '</div>' +
+    '<div class="sum" id="bkSum"></div><div class="ferr" id="bkErr"></div>' +
+    '<button class="btn-gold" style="margin-top:12px" id="bkSave" onclick="saveBooking()">' + (isNew ? 'Save booking' : 'Save changes') + '</button>' +
+  '</div>';
+  $('view').innerHTML = html;
+  renderBkRooms(); renderBkSummary();
+}
+function renderBkRooms() {
+  var el = $('bk-room'); if (!el || !bk) return;
+  var cand = bkCand();
+  el.innerHTML = '<option value="">' + (bk.type === 'booking' ? 'Assign later' : 'Not assigned') + '</option>' + TAAZA_ROOM_NUMBERS.map(function (n) {
+    var c = roomClash(n, cand, bk.id);
+    return '<option value="' + n + '"' + (String(bk.room) === String(n) ? ' selected' : '') + (c ? ' disabled' : '') + '>Room ' + n +
+      (c ? ' — ' + (resLo(c) <= localDate() ? 'occupied' : 'booked') + ' (' + esc(c.fullName || c.id) + ')' : ' — free') + '</option>';
+  }).join('');
+}
+/* Totals for the edit form: changes applied as deltas to the stored
+   total (like admin's _resBillBase), so whatever else the booking's
+   total includes (extra items, packages, loyalty) stays intact. */
+function bkEditTotals() {
+  var r = reservations[bk.id];
+  var oldN = Number(r.nights) || 0, newN = bk.type === 'shortstay' ? oldN : bkNights();
+  var rate = Number(r.roomRate) || 0, nightsDelta = (bk.type !== 'shortstay' && rate) ? (newN - oldN) * rate : 0;
+  var oldD = Number(r.discount) || 0, oldS = Number(r.serviceCharge) || 0;
+  var newS = Math.max(0, parseInt(bk.svc || '0', 10) || 0);
+  var pre = (Number(r.total) || 0) + oldD + nightsDelta - oldS + newS;
+  var newD = Math.min(Math.max(0, pre), Math.max(0, parseInt(bk.discount || '0', 10) || 0));
+  return { nights: newN, roomSub: rate && bk.type !== 'shortstay' ? newN * rate : Number(r.roomSubtotal) || 0, discount: newD, svc: newS, total: pre - newD, rate: rate };
+}
+function renderBkSummary() {
+  var el = $('bkSum'); if (!el || !bk) return;
+  var errEl = $('bkErr'); if (errEl) errEl.textContent = bk.err || '';
+  if (bk.mode === 'edit') {
+    var e = bkEditTotals(), r = reservations[bk.id];
+    el.innerHTML = (bk.type !== 'shortstay' ? '<div><span>' + e.nights + ' night' + (e.nights === 1 ? '' : 's') + (e.rate ? ' × ' + rs(e.rate) : '') + '</span><b>' + rs(e.roomSub) + '</b></div>' : '') +
+      '<div><span>Discount</span><b>− ' + rs(e.discount) + '</b></div>' + (e.svc ? '<div><span>Service charge</span><b>' + rs(e.svc) + '</b></div>' : '') +
+      '<div class="big"><span>Room total</span><b>' + rs(e.total) + '</b></div><div><span>Paid so far</span><b>' + rs(r.deposit) + '</b></div>';
+    return;
+  }
+  var c = bkCalc(), dep = Math.max(0, parseInt(bk.deposit || '0', 10) || 0);
+  el.innerHTML = '<div><span>' + (bk.type === 'shortstay' ? 'Short stay' : (c.nights > 0 ? c.nights : 0) + ' night' + (c.nights === 1 ? '' : 's') + ' × ' + rs(c.rate)) + '</span><b>' + rs(c.roomSub) + '</b></div>' +
+    (c.discount ? '<div><span>Discount</span><b>− ' + rs(c.discount) + '</b></div>' : '') + (c.svc ? '<div><span>Service charge</span><b>' + rs(c.svc) + '</b></div>' : '') +
+    '<div class="big"><span>Total</span><b>' + rs(c.total) + '</b></div><div><span>Advance</span><b>' + rs(dep) + '</b></div>' +
+    '<div><span>Balance due</span><b>' + (c.total - dep > 0 ? rs(c.total - dep) : '✔ settled') + '</b></div>';
+}
+function leaveBookingForm() {
+  if (bk && bk.saving) return;
+  var back = bk && bk.mode === 'edit' ? bk.id : null;
+  bk = null; go('rooms');
+  if (back && reservations[back]) openStay(enc(back));
+}
+function bkFail(msg) { bk.err = msg; bk.saving = false; var b = $('bkSave'); if (b) { b.disabled = false; b.innerHTML = bk.mode === 'new' ? 'Save booking' : 'Save changes'; } renderBkSummary(); vibrate(120); }
+function bkBusy() { bk.saving = true; bk.err = ''; var b = $('bkSave'); if (b) { b.disabled = true; b.innerHTML = '<span class="spin"></span> Saving…'; } renderBkSummary(); }
+
+function saveBooking() {
+  if (!bk || bk.saving) return;
+  bk.name = bk.name.trim(); bk.phone = bk.phone.trim();
+  if (!bk.name) return bkFail('Enter the guest name.');
+  /* Required for new bookings (as on the web); an older booking missing
+     them can still be edited. */
+  if (!bk.phone && bk.mode === 'new') return bkFail('Enter the guest phone.');
+  if (bk.type !== 'shortstay' && !bk.guests && bk.mode === 'new') return bkFail('Select the number of guests.');
+  if (!bk.checkIn) return bkFail('Pick the ' + (bk.type === 'shortstay' ? 'date' : 'check-in date') + '.');
+  if (bk.type !== 'shortstay' && bkNights() <= 0) return bkFail('Check-out must be after check-in.');
+  if (bk.type === 'shortstay' && !bk.duration) return bkFail('Select a duration.');
+  if (bk.room) { var c = roomClash(bk.room, bkCand(), bk.id); if (c) return bkFail(clashMsg(bk.room, c)); }
+  if (!sbc || !navigator.onLine) return bkFail('You are offline. A booking can only be saved online, so it can be checked against other bookings.');
+  return bk.mode === 'new' ? createBooking() : saveBookingEdit();
+}
+
+function createBooking() {
+  if (!bk.roomType) return bkFail('Select the room type.');
+  var calc = bkCalc();
+  if (!calc.rate) return bkFail(bk.roomType === 'Custom Amount' ? 'Enter the custom rate.' : 'Select the room type.');
+  if (!bk.pay) return bkFail('Select the payment method.');
+  var status = bk.status, deposit = Math.max(0, parseInt(bk.deposit || '0', 10) || 0), now = new Date(), t = bk.type;
+  var roomNum = bk.room ? Number(bk.room) : null;
+  var rec = {
+    id: newResId(), fullName: bk.name, phone: bk.phone, email: (bk.email || '').trim(),
+    guests: t === 'shortstay' ? (bk.guests || '') : bk.guests,
+    checkIn: bk.checkIn, checkOut: t === 'shortstay' ? bk.checkIn : bk.checkOut, nights: calc.nights,
+    roomType: bk.roomType, roomRate: calc.rate, roomSubtotal: calc.roomSub, extraItems: [],
+    subtotal: calc.subtotal, discount: calc.discount, serviceCharge: calc.svc, deposit: deposit, total: calc.total,
+    paymentMethod: (t === 'walkin' ? 'Walk-in — ' : t === 'shortstay' ? 'Short Stay — ' : 'Booking — ') + bk.pay,
+    notes: (bk.notes || '').trim(), roomNumber: roomNum, roomAssignedAt: roomNum ? now.toISOString() : null,
+    source: t, checkedInBy: me.name, createdVia: 'staff-app', status: status, createdAt: now.toISOString()
+  };
+  if (t === 'shortstay') rec.duration = bk.duration;
+  if (status === 'Fully Paid') rec.balancePaid = true;
+  bkBusy();
+  (function attempt(n) {
+    sbc.from('taaza_reservations').insert({ id: rec.id, data: rec, updated_at: now.toISOString() }).then(function (res) {
+      if (res.error && res.error.code === '23505' && n < 3) { rec.id = newResId(); return attempt(n + 1); }
+      if (res.error) return bkFail(/ROOM_CONFLICT/.test(res.error.message || '') ? dbErrText(res.error) : 'Could not save: ' + dbErrText(res.error) + '. Nothing was saved.');
+      reservations[rec.id] = rec;
+      /* Same follow-ups as saveReservation() in js/script.js. */
+      if (deposit > 0 && (status === 'Advance Paid' || status === 'Fully Paid')) {
+        var sid = rec.id + '-advance';
+        dbSave('taaza_daily_sales', sid, {
+          id: sid, source: 'Room Charges', type: 'reservation', subtype: 'advance', billNum: rec.id, orderNum: rec.id, roomNum: roomNum,
+          guestName: rec.fullName, date: localDate(now), time: hhmm(now), items: [], sub: deposit, discount: 0, taxAmt: 0, grand: deposit,
+          paymentMethod: payKind(rec.paymentMethod), paymentStatus: 'Paid', createdAt: rec.createdAt
+        });
+      }
+      saveGuestFromBooking(rec);
+      if (rec.discount > 0) syncResDiscount(rec);
+      bk = null;
+      vibrate([30, 60, 30]);
+      toast('✅ Booking saved — <b>' + esc(rec.id) + '</b>' + (roomNum ? ' · Room ' + roomNum : ''), '', 3500);
+      go('rooms'); openStay(enc(rec.id));
+    }, function (e) { bkFail('Could not reach the database: ' + dbErrText(e) + '. Nothing was saved.'); });
+  })(0);
+}
+
+function saveBookingEdit() {
+  var r = reservations[bk.id]; if (!r) return bkFail('This booking no longer exists.');
+  var e = bkEditTotals(), patch = {};
+  function set(k, v) { if (JSON.stringify(r[k]) !== JSON.stringify(v)) patch[k] = v; }
+  set('fullName', bk.name); set('phone', bk.phone); set('email', (bk.email || '').trim()); set('guests', bk.guests);
+  set('notes', (bk.notes || '').trim());
+  set('checkIn', bk.checkIn); set('checkOut', bk.type === 'shortstay' ? bk.checkIn : bk.checkOut);
+  if (bk.type === 'shortstay') set('duration', bk.duration);
+  set('nights', e.nights); set('roomSubtotal', e.roomSub); set('discount', e.discount); set('serviceCharge', e.svc); set('total', e.total);
+  if ('total' in patch || 'roomSubtotal' in patch) {
+    var extras = (r.extraItems || []).reduce(function (s, i) { return s + i.price * i.qty; }, 0);
+    set('subtotal', e.roomSub + extras);
+  }
+  var newRoom = bk.room ? Number(bk.room) : null;
+  if (Number(r.roomNumber || 0) !== Number(newRoom || 0)) {
+    patch.roomNumber = newRoom;
+    patch.roomAssignedAt = newRoom ? new Date().toISOString() : null;
+    if (newRoom) { patch.checkedOut = false; patch.checkedOutAt = null; }
+  }
+  if (!Object.keys(patch).length) { leaveBookingForm(); return; }
+  patch.editedAt = new Date().toISOString(); patch.editedBy = me.name;
+  bkBusy();
+  patchRes(r.id, patch).then(function (res) {
+    if (res.error) return bkFail(dbErrText(res.error));
+    var moneyChanged = 'total' in patch || 'discount' in patch;
+    var after = res.data;
+    var follow = Promise.resolve();
+    if (moneyChanged && after.balancePaid) follow = ensureRoomCharge(after, 'topup', {}).then(function () { return syncResDiscount(after); });
+    else if ('discount' in patch) follow = syncResDiscount(after);
+    follow.catch(function (err) { console.error(err); toast('⚠️ Saved, but Daily Sales could not be updated: ' + esc(dbErrText(err)), 'alert', 5000); });
+    toast('✅ Booking updated', '', 2500);
+    bk.saving = false;
+    leaveBookingForm();
+  });
+}
+
+/* Only the given fields; refuses (ROOM_CONFLICT) if a room/date change
+   would double-book. Uses taaza_patch_reservation once supabase-rooms.sql
+   has been run, else re-reads the row and saves the merged copy. */
+function patchRes(id, patch) {
+  function local(data) { if (data) reservations[id] = Object.assign({}, data, { id: data.id || id }); return { data: reservations[id], error: null }; }
+  if (window._taazaDB && window._taazaDB.patchReservation) {
+    return window._taazaDB.patchReservation(id, patch).then(function (res) { return res.error ? res : local(res.data); });
+  }
+  return sbc.from('taaza_reservations').select('data').eq('id', String(id)).maybeSingle().then(function (r) {
+    if (r.error) return { error: r.error };
+    if (!r.data) return { error: { message: 'This booking no longer exists.' } };
+    var merged = Object.assign({}, r.data.data, patch);
+    return sbc.from('taaza_reservations').upsert({ id: String(id), data: merged, updated_at: new Date().toISOString() })
+      .then(function (u) { return u.error ? { error: u.error } : local(merged); });
+  }, function (e) { return { error: e }; });
+}
+
+/* ---------- money side-effects (ported from admin.html) ---------- */
+/* Every Room Charges row for one reservation (advance, balance, topup,
+   billedit) — _reservationRoomChargeRows. */
+function roomChargeRows(rid) {
+  return sbc.from('taaza_daily_sales').select('id,data').eq('data->>type', 'reservation').eq('data->>billNum', String(rid))
+    .then(function (r) { if (r.error) throw r.error; return (r.data || []).map(function (x) { return x.data; }); });
+}
+/* _ensureReservationRoomChargeRecorded: Room Charges rows sum to exactly r.total. */
+function ensureRoomCharge(r, subtype, opts) {
+  opts = opts || {};
+  return roomChargeRows(r.id).then(function (mine) {
+    var recorded = mine.reduce(function (s, x) { return s + (Number(x.grand) || 0); }, 0);
+    var diff = (Number(r.total) || 0) - recorded;
+    if (!diff) return;
+    if (diff > 0) {
+      var sid = r.id + '-' + subtype, ex = mine.find(function (x) { return x.id === sid; });
+      if (ex) { ex.grand = (Number(ex.grand) || 0) + diff; ex.sub = (Number(ex.sub) || 0) + diff; return dbSave('taaza_daily_sales', sid, ex); }
+      var when = opts.at ? new Date(opts.at) : new Date();
+      return dbSave('taaza_daily_sales', sid, {
+        id: sid, source: 'Room Charges', type: 'reservation', subtype: subtype, billNum: r.id, orderNum: r.id, roomNum: r.roomNumber || null,
+        guestName: r.fullName || '', date: localDate(when), time: hhmm(when), items: [], sub: diff, discount: 0, taxAmt: 0, grand: diff,
+        paymentMethod: opts.paymentMethod || payKind(r.paymentMethod), paymentStatus: 'Paid', createdAt: when.toISOString()
+      });
+    }
+    var excess = -diff, jobs = [];
+    mine.slice().sort(function (a, b) { return new Date(b.createdAt || 0) - new Date(a.createdAt || 0); }).forEach(function (x) {
+      if (excess <= 0) return;
+      var g = Number(x.grand) || 0, cut = Math.min(g, excess);
+      excess -= cut;
+      if (cut === g) jobs.push(dbRemove('taaza_daily_sales', x.id));
+      else { x.grand = g - cut; x.sub = (Number(x.sub) || 0) - cut; jobs.push(dbSave('taaza_daily_sales', x.id, x)); }
+    });
+    return Promise.all(jobs);
+  });
+}
+/* _syncReservationDiscount: shows the booking's discount on its Room
+   Charges rows (never changes the money collected). */
+function syncResDiscount(r) {
+  return roomChargeRows(r.id).then(function (mine) {
+    if (!mine.length) return;
+    var changed = {};
+    mine.forEach(function (x) { if (x.discount) { x.sub = x.grand || 0; x.discount = 0; changed[x.id] = x; } });
+    var d = Number(r.discount) || 0;
+    if (d > 0) {
+      var t = mine.find(function (x) { return x.id === r.id + '-advance'; }) ||
+        mine.slice().sort(function (a, b) { return new Date(a.createdAt || 0) - new Date(b.createdAt || 0); })[0];
+      t.sub = (t.grand || 0) + d; t.discount = d; changed[t.id] = t;
+    }
+    return Promise.all(Object.keys(changed).map(function (k) { return dbSave('taaza_daily_sales', k, changed[k]); }));
+  });
+}
+function readBlob(key) {
+  return sbc.from('taaza_sync').select('data').eq('key', key).maybeSingle().then(function (r) {
+    if (r.error) throw r.error; return r.data && Array.isArray(r.data.data) ? r.data.data : [];
+  });
+}
+/* autoSaveGuestFromBooking (js/script.js). */
+function saveGuestFromBooking(r) {
+  if (!r.phone && !r.fullName) return;
+  readBlob('taaza_guests').then(function (guests) {
+    var ex = r.phone ? guests.find(function (g) { return g.phone === r.phone; }) : null;
+    if (ex) {
+      if ((ex.bookingIds || []).indexOf(r.id) !== -1 && ex.name) return;
+      ex.bookingIds = ex.bookingIds || []; if (ex.bookingIds.indexOf(r.id) === -1) ex.bookingIds.push(r.id);
+      if (!ex.name) ex.name = r.fullName;
+    } else {
+      guests.push({ id: 'GST-' + Date.now().toString().slice(-7), name: r.fullName || '', phone: r.phone || '', email: r.email || '', address: '',
+        nationality: 'Nepali', dateOfBirth: '', idType: '', idNumber: '', photo: null, notes: '', guestType: 'online',
+        createdAt: new Date().toISOString(), bookingIds: [r.id] });
+    }
+    return dbSave('taaza_sync', 'taaza_guests', guests);
+  }).catch(function (e) { console.warn('[Taaza] guest list not updated', e); });
+}
+
+/* Everything billed to one stay: its room orders and room swim tickets.
+   Linked records (reservationId) belong to exactly that stay; older
+   unlinked ones use the room + time-window rule (admin's
+   _reservationRoomOrders / _reservationSwimTickets). */
+function loadStayExtras(r) {
+  var q1 = r.roomNumber
+    ? fetchAll('taaza_qr_orders', function () { return sbc.from('taaza_qr_orders').select('id,data').eq('data->>roomNum', String(r.roomNumber)).order('id'); })
+    : Promise.resolve([]);
+  var q2 = fetchAll('taaza_qr_orders', function () { return sbc.from('taaza_qr_orders').select('id,data').eq('data->>reservationId', String(r.id)).order('id'); });
+  return Promise.all([q1, q2, readBlob('taaza_swim_tickets')]).then(function (res) {
+    var seen = {}, all = [];
+    res[0].concat(res[1]).forEach(function (row) { if (row.data && !seen[row.id]) { seen[row.id] = 1; all.push(row.data); } });
+    return { orders: all, tickets: res[2] };
+  });
+}
+function stayOrders(r, ex, since) {
+  return ex.orders.filter(function (o) {
+    if (!(o.type === 'room' || (o.roomNum && !o.tableNum))) return false;
+    if (since && o.orderedAt && o.orderedAt <= since) return false;
+    if (o.reservationId) return String(o.reservationId) === String(r.id);
+    if (!r.roomNumber || Number(o.roomNum) !== Number(r.roomNumber)) return false;
+    if (r.roomAssignedAt && o.orderedAt && o.orderedAt < r.roomAssignedAt) return false;
+    if (r.checkedOutAt && o.orderedAt && o.orderedAt > r.checkedOutAt) return false;
+    return true;
+  });
+}
+function stayTickets(r, ex, since) {
+  return ex.tickets.filter(function (t) {
+    var ts = t.date ? (t.date + 'T' + (t.time || '00:00')) : null;
+    if (t.reservationId) return String(t.reservationId) === String(r.id) && !(since && ts && ts <= since);
+    if (!r.roomNumber || Number(t.roomNum) !== Number(r.roomNumber)) return false;
+    if (r.roomAssignedAt && ts && ts < r.roomAssignedAt) return false;
+    if (r.checkedOutAt && ts && ts > r.checkedOutAt) return false;
+    if (since && ts && ts <= since) return false;
+    return true;
+  });
+}
+function foodSwim(r, ex, since) {
+  return { food: stayOrders(r, ex, since).reduce(function (s, o) { return s + (o.total || 0); }, 0),
+           swim: stayTickets(r, ex, since).reduce(function (s, t) { return s + (t.total || 0); }, 0) };
+}
+/* _getBalanceDue. */
+function balanceDue(r, ex) {
+  if (r.balancePaid) { var u = foodSwim(r, ex, r.balancePaidAt); return u.food + u.swim; }
+  var x = foodSwim(r, ex), extra = x.food + x.swim;
+  if (r.status === 'Pending') return (r.total || 0) + extra;
+  return Math.max(0, (r.total || 0) - (r.deposit || 0)) + extra;
+}
+/* _markRoomOrdersServed(r) + updateQrOrderStatus('served'): this stay's
+   open room orders are served, drawing their stock down once. */
+function settleStayOrders(r, ex) {
+  var open = stayOrders(r, ex).filter(function (o) { return o.status === 'pending' || o.status === 'preparing'; });
+  if (!open.length) return Promise.resolve();
+  return readBlob('taaza_stock').then(function (stock) {
+    var stockChanged = false;
+    var jobs = open.map(function (o) {
+      o.status = 'served';
+      if (!o.stockDeducted) {
+        (o.items || []).forEach(function (it) {
+          var k = normName(it.name);
+          var row = stock.find(function (x) { return x.menuItemName && normName(x.menuItemName) === k; }) || stock.find(function (x) { return normName(x.name) === k; });
+          if (!row) return;
+          row.currentQty = Math.max(0, (row.currentQty || 0) - Math.abs(it.qty || 1)); row.updatedAt = new Date().toISOString(); stockChanged = true;
+        });
+        o.stockDeducted = true;
+      }
+      return dbSave('taaza_qr_orders', o.id, o).then(function () {
+        if (!o.billed) return;
+        return sbc.from('taaza_daily_sales').select('id,data').eq('data->>billNum', String(o.id)).then(function (s) {
+          (s.data || []).forEach(function (row) { if (!row.data.stockDeducted) { row.data.stockDeducted = true; dbSave('taaza_daily_sales', row.id, row.data); } });
+        });
+      });
+    });
+    if (stockChanged) jobs.push(dbSave('taaza_sync', 'taaza_stock', stock));
+    return Promise.all(jobs);
+  });
+}
+/* _markRoomSwimTicketsPaid(r). */
+function settleStayTickets(r) {
+  return readBlob('taaza_swim_tickets').then(function (tickets) {
+    var mine = {}; stayTickets(r, { tickets: tickets }).forEach(function (t) { mine[t.billNum] = 1; });
+    var paid = [];
+    tickets.forEach(function (t) { if (mine[t.billNum] && t.paymentStatus === 'Pending') { t.paymentStatus = 'Paid'; t.paidAt = new Date().toISOString(); paid.push(t.billNum); } });
+    if (!paid.length) return;
+    return dbSave('taaza_sync', 'taaza_swim_tickets', tickets).then(function () {
+      return Promise.all(paid.map(function (b) {
+        return sbc.from('taaza_daily_sales').select('id,data').eq('id', String(b)).maybeSingle().then(function (s) {
+          if (s.data && s.data.data) { s.data.data.paymentStatus = 'Paid'; return dbSave('taaza_daily_sales', String(b), s.data.data); }
+        });
+      }));
+    });
+  });
+}
+function addLoyalty(r, amount) {
+  var pts = Math.floor(amount / 100);
+  if (!r.phone || pts <= 0) return Promise.resolve();
+  return readBlob('taaza_loyalty').then(function (list) {
+    var g = list.find(function (x) { return x.phone === r.phone; });
+    if (!g) { g = { phone: r.phone, guestName: r.fullName || '', points: 0, totalEarned: 0, totalRedeemed: 0, history: [] }; list.push(g); }
+    g.points += pts; g.totalEarned += pts; g.history = g.history || [];
+    g.history.unshift({ ts: new Date().toISOString(), type: 'earn', amount: pts, note: 'Balance payment ' + r.id, bookingId: r.id });
+    return dbSave('taaza_sync', 'taaza_loyalty', list);
+  }).catch(function (e) { console.warn('[Taaza] loyalty not updated', e); });
+}
+
+/* ---------- booking detail sheet ---------- */
+function openStay(key) {
+  var id = decodeURIComponent(key);
+  if (!reservations[id]) { toast('Booking not found.', 'alert'); return; }
+  stay = { id: id, ex: null, busy: false, loading: true, pay: { amt: '', method: 'Cash' } };
+  renderStay();
+  refreshStayExtras();
+}
+function refreshStayExtras() {
+  if (!stay) return;
+  var s = stay, r = reservations[s.id];
+  loadStayExtras(r).then(function (ex) { if (stay === s) { s.ex = ex; s.loading = false; renderStay(); } })
+    .catch(function (e) { if (stay === s) { s.loading = false; s.loadErr = dbErrText(e); renderStay(); } });
+}
+function closeStay() { if (stay && stay.busy) return; stay = null; $('sheetHost').innerHTML = ''; }
+function renderStay() {
+  if (!stay) return;
+  var r = reservations[stay.id]; if (!r) { closeStay(); return; }
+  var today = localDate(), t = resType(r), ex = stay.ex;
+  var here = resHolds(r) && resLo(r) && resLo(r) <= today, future = resHolds(r) && resLo(r) > today;
+  var stateTxt = r.checkedOut ? '✅ Checked out ' + (r.checkedOutAt ? ago(r.checkedOutAt) : '') : here ? (String(r.checkOut || '') < today && t !== 'shortstay' ? '🔴 In room — past check-out' : '🛏️ In room') : future ? '📅 Reserved' : '⚠️ No room assigned';
+  var bill = '';
+  if (stay.loading) bill = '<div class="empty" style="padding:14px"><span class="spin"></span></div>';
+  else if (stay.loadErr) bill = '<div class="ferr">Could not load room orders: ' + esc(stay.loadErr) + '</div>';
+  else {
+    var ords = stayOrders(r, ex), tix = stayTickets(r, ex), fs = foodSwim(r, ex), bal = balanceDue(r, ex);
+    bill = '<div class="dl">' +
+      '<div><span>Room charges</span><b>' + rs(r.total) + '</b></div>' +
+      (Number(r.discount) ? '<div><span>incl. discount</span><b>− ' + rs(r.discount) + '</b></div>' : '') +
+      (ords.length ? '<div><span>Room service · ' + ords.length + ' order' + (ords.length === 1 ? '' : 's') + '</span><b>' + rs(fs.food) + '</b></div>' : '') +
+      (tix.length ? '<div><span>Swim tickets · ' + tix.length + '</span><b>' + rs(fs.swim) + '</b></div>' : '') +
+      '<div><span>Paid so far</span><b>' + rs(r.deposit) + '</b></div>' +
+      '<div><span><b style="color:var(--ink)">Balance due</b></span><b style="font-size:1.1rem;color:' + (bal > 0 ? 'var(--red)' : 'var(--ok)') + '">' + (bal > 0 ? rs(bal) : '✔ Settled') + '</b></div></div>' +
+      (ords.length ? '<div class="o-items" style="margin:0 4px 10px">' + ords.map(function (o) { return (o.items || []).map(function (i) { return i.qty + '× ' + esc(i.name); }).join(', ') + ' (' + rs(o.total) + ')'; }).join(' · ') + '</div>' : '');
+    stay.bal = bal;
+  }
+  var dis = stay.busy || stay.loading ? ' disabled' : '';
+  var acts = [];
+  if (!r.checkedOut) acts.push('<button onclick="openBookingForm(\'' + enc(r.id).replace(/'/g, '%27') + '\')"' + (stay.busy ? ' disabled' : '') + '>✏️ Edit</button>');
+  if (!r.checkedOut) acts.push('<button onclick="stay.showMark=false;stayPayForm()"' + dis + '>💵 Record payment</button>');
+  if (stay.bal > 0 && !stay.loading) acts.push('<button class="gold" onclick="stay.showMark=!stay.showMark;stay.showPay=false;renderStay()"' + dis + '>✅ Mark paid ' + rs(stay.bal) + '</button>');
+  if (here) acts.push('<button class="pri" onclick="stayOrderFood()"' + (stay.busy ? ' disabled' : '') + '>🍽️ Order food</button>');
+  if (resHolds(r)) acts.push('<button class="warn" onclick="stayCheckOut()"' + dis + '>🚪 Check out</button>');
+  if (r.checkedOut && r.roomNumber) acts.push('<button onclick="stayReopen()"' + (stay.busy ? ' disabled' : '') + '>↩️ Guest still here?</button>');
+  var payForm = stay.showPay ? '<div class="sum" style="margin:6px 0 10px"><div class="fgrid" style="display:grid">' +
+      '<div class="fld"><label>Amount (Rs.)</label><input id="payAmt" type="number" inputmode="numeric" min="1" value="' + esc(stay.pay.amt) + '" oninput="stay.pay.amt=this.value"></div>' +
+      '<div class="fld"><label>Method</label><select onchange="stay.pay.method=this.value"><option' + (stay.pay.method === 'Cash' ? ' selected' : '') + '>Cash</option><option' + (stay.pay.method === 'Online' ? ' selected' : '') + '>Online</option></select></div></div>' +
+      '<button class="btn" style="margin-top:10px" onclick="stayRecordPayment()"' + dis + '>Save payment</button></div>' : '';
+  if (stay.showMark && stay.bal > 0) payForm += '<div class="sum" style="margin:6px 0 10px"><div style="display:block;color:var(--ink)">Mark the balance of <b>' + rs(stay.bal) + '</b> as paid?</div>' +
+      '<div class="fld" style="margin-top:8px"><label>Paid by</label><select onchange="stay.pay.method=this.value"><option' + (stay.pay.method === 'Cash' ? ' selected' : '') + '>Cash</option><option' + (stay.pay.method === 'Online' ? ' selected' : '') + '>Online</option></select></div>' +
+      '<button class="btn-gold" style="margin-top:10px" onclick="stayMarkPaid()"' + dis + '>Yes, mark ' + rs(stay.bal) + ' paid</button></div>';
+  var keepAmt = document.activeElement && document.activeElement.id === 'payAmt';
+  $('sheetHost').innerHTML = '<div class="scrim" onclick="closeStay()"></div><div class="sheet" id="staySheet"><div class="grab"></div>' +
+    '<h3>' + esc(r.fullName || 'Guest') + '</h3><div class="eb-meta">' + esc(r.id) + ' · ' + esc(TYPE_LABEL[t]) + ' · ' + esc(r.status || '') + '</div>' +
+    '<div class="list">' +
+      '<div class="dl">' +
+        '<div><span>Status</span><b>' + stateTxt + '</b></div>' +
+        '<div><span>Room</span><b>' + (r.roomNumber ? 'Room ' + esc(r.roomNumber) : 'Not assigned') + '</b></div>' +
+        '<div><span>' + (t === 'shortstay' ? 'Date' : 'Stay') + '</span><b>' + esc(r.checkIn || '') + (t === 'shortstay' ? ' · ' + esc(r.duration || '') : ' → ' + esc(r.checkOut || '') + ' · ' + (r.nights || 0) + ' night' + (r.nights === 1 ? '' : 's')) + '</b></div>' +
+        '<div><span>Phone</span><b>' + (r.phone ? '<a href="tel:' + esc(r.phone) + '">' + esc(r.phone) + '</a>' : '—') + '</b></div>' +
+        (r.guests ? '<div><span>Guests</span><b>' + esc(r.guests) + '</b></div>' : '') +
+        '<div><span>Room type</span><b>' + esc(r.roomType || '') + (r.roomRate ? ' · ' + rs(r.roomRate) : '') + '</b></div>' +
+        '<div><span>Payment</span><b>' + esc(r.paymentMethod || '—') + '</b></div>' +
+        (r.notes ? '<div><span>Notes</span><b>' + esc(r.notes) + '</b></div>' : '') +
+      '</div>' + bill + payForm +
+    '</div>' +
+    '<div class="acts">' + acts.join('') + '</div>' +
+    (stay.busy ? '<p style="text-align:center;margin:10px 0 0"><span class="spin"></span></p>' : '') + '</div>';
+  if (keepAmt) { var a = $('payAmt'); if (a) { a.focus(); a.setSelectionRange && a.setSelectionRange(a.value.length, a.value.length); } }
+}
+function stayOrderFood() { var r = reservations[stay.id]; closeStay(); openTarget('room', Number(r.roomNumber)); }
+function stayPayForm() { stay.showPay = !stay.showPay; renderStay(); var a = $('payAmt'); if (a) a.focus(); }
+function stayRun(job) {
+  if (!stay || stay.busy) return;
+  if (!sbc || !navigator.onLine) { toast('⚠️ You are offline. Connect to update bookings.', 'alert', 3500); return; }
+  var s = stay; s.busy = true; renderStay();
+  job(s).then(function () { if (stay === s) { s.busy = false; s.showPay = false; s.showMark = false; s.pay.amt = ''; s.loading = true; renderStay(); refreshStayExtras(); } },
+    function (e) { console.error(e); if (stay === s) { s.busy = false; renderStay(); } toast('⚠️ ' + esc(dbErrText(e)), 'alert', 5000); });
+}
+/* Fresh copy of the booking + everything billed to it, right before any money change. */
+function freshStay(id) {
+  return sbc.from('taaza_reservations').select('data').eq('id', String(id)).maybeSingle().then(function (q) {
+    if (q.error) throw q.error;
+    if (!q.data) throw new Error('This booking no longer exists.');
+    var r = Object.assign({}, q.data.data, { id: id }); reservations[id] = r;
+    return loadStayExtras(r).then(function (ex) { return { r: r, ex: ex }; });
+  });
+}
+function mustPatch(id, patch) { return patchRes(id, patch).then(function (res) { if (res.error) throw res.error; return res.data; }); }
+
+/* markBalancePaid. */
+function stayMarkPaid() {
+  var method = stay.pay.method || 'Cash';
+  stayRun(function () {
+    return freshStay(stay.id).then(function (f) {
+      var r = f.r, bal = balanceDue(r, f.ex);
+      if (!bal) { toast('No outstanding balance any more.', '', 3000); return; }
+      var x = foodSwim(r, f.ex), roomBal = Math.max(0, bal - x.food - x.swim), now = new Date().toISOString();
+      return mustPatch(r.id, { balancePaid: true, balancePaidAt: now, balancePaidBy: me.name, status: 'Fully Paid', deposit: (r.deposit || 0) + bal }).then(function (r2) {
+        return roomChargeRows(r2.id).then(function (rows) {
+          var recorded = rows.reduce(function (s, x) { return s + (Number(x.grand) || 0); }, 0);
+          if (roomBal > 0 || recorded !== (Number(r2.total) || 0)) return ensureRoomCharge(r2, 'balance', { at: now, paymentMethod: method });
+        }).then(function () { return syncResDiscount(r2); })
+          .then(function () { return settleStayOrders(r2, f.ex); })
+          .then(function () { return settleStayTickets(r2); })
+          .then(function () { return addLoyalty(r2, bal); })
+          .then(function () { vibrate([30, 60, 30]); toast('✅ ' + rs(bal) + ' marked paid', '', 3000); });
+      });
+    });
+  });
+}
+/* saveResBillChanges' payment path: the increase in "paid so far" is a
+   new payment; its room part goes to Daily Sales; covering the grand
+   total settles the stay. */
+function stayRecordPayment() {
+  var amt = Math.max(0, parseInt(stay.pay.amt || '0', 10) || 0), method = stay.pay.method;
+  if (!amt) { toast('Enter the amount received.', 'alert'); return; }
+  stayRun(function () {
+    return freshStay(stay.id).then(function (f) {
+      var r = f.r, now = new Date();
+      var grand = (Number(r.total) || 0) + stayOrders(r, f.ex).reduce(function (s, o) { return s + (o.total || 0); }, 0);
+      var newDep = (Number(r.deposit) || 0) + amt, settled = !r.balancePaid && newDep >= grand && grand > 0;
+      var patch = { deposit: newDep, billEditedAt: now.toISOString(), billEditedBy: me.name };
+      if (settled) Object.assign(patch, { balancePaid: true, balancePaidAt: now.toISOString(), balancePaidBy: me.name, status: 'Fully Paid' });
+      else if (r.status === 'Pending' || r.status === 'Walk-in') patch.status = 'Advance Paid';
+      return roomChargeRows(r.id).then(function (rows) {
+        var recorded = rows.reduce(function (s, x) { return s + (Number(x.grand) || 0); }, 0);
+        var roomPay = Math.min(amt, Math.max(0, (Number(r.total) || 0) - recorded));
+        return mustPatch(r.id, patch).then(function (r2) {
+          var jobs = Promise.resolve();
+          if (roomPay > 0) {
+            var sid = r2.id + '-billedit-' + Date.now();
+            jobs = dbSave('taaza_daily_sales', sid, { id: sid, source: 'Room Charges', type: 'reservation', subtype: 'billedit', billNum: r2.id, orderNum: r2.id,
+              roomNum: r2.roomNumber || null, guestName: r2.fullName || '', date: localDate(now), time: hhmm(now), items: [], sub: roomPay, discount: 0, taxAmt: 0,
+              grand: roomPay, paymentMethod: method, paymentStatus: 'Paid', createdAt: now.toISOString() });
+          }
+          if (r2.balancePaid) jobs = jobs.then(function () { return ensureRoomCharge(r2, 'topup', { paymentMethod: method }); }).then(function () { return syncResDiscount(r2); });
+          if (settled) jobs = jobs.then(function () { return settleStayOrders(r2, f.ex); }).then(function () { return settleStayTickets(r2); });
+          return jobs.then(function () { toast('✅ Payment of ' + rs(amt) + ' recorded' + (settled ? ' — fully paid' : ''), '', 3000); });
+        });
+      });
+    });
+  });
+}
+/* checkOutReservationRoom. */
+function stayCheckOut() {
+  var r0 = reservations[stay.id];
+  var msg = stay.bal > 0
+    ? 'Balance of ' + rs(stay.bal) + ' is still outstanding for ' + (r0.fullName || r0.id) + '.\n\nCheck Room ' + r0.roomNumber + ' out anyway and mark it available?'
+    : 'Check Room ' + r0.roomNumber + ' out for ' + (r0.fullName || r0.id) + ' and mark it available?';
+  if (!confirm(msg)) return;
+  stayRun(function () {
+    return freshStay(stay.id).then(function (f) {
+      if (f.r.checkedOut) { toast('Already checked out.', '', 2500); return; }
+      var bal = balanceDue(f.r, f.ex);
+      return mustPatch(f.r.id, { checkedOut: true, checkedOutAt: new Date().toISOString(), checkedOutBy: me.name }).then(function (r2) {
+        var jobs = bal <= 0 ? settleStayOrders(r2, f.ex).then(function () { return settleStayTickets(r2); }) : Promise.resolve();
+        return jobs.then(function () { toast('✅ Room ' + r2.roomNumber + ' is now available', '', 3000); });
+      });
+    });
+  });
+}
+/* reopenReservationRoom — refused if the room has gone to someone else. */
+function stayReopen() {
+  var r0 = reservations[stay.id], c = roomClash(r0.roomNumber, r0, r0.id);
+  if (c) { toast(esc(clashMsg(r0.roomNumber, c)), 'alert', 5000); return; }
+  if (!confirm('Mark Room ' + r0.roomNumber + ' as occupied again (guest still checked in)?')) return;
+  stayRun(function () {
+    return mustPatch(r0.id, { checkedOut: false, checkedOutAt: null }).then(function () { toast('Room ' + r0.roomNumber + ' marked occupied again', '', 3000); });
+  });
+}
+
 /* ---------------- ME / ALERTS ---------------- */
 function isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent); }
 function isStandalone() { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
@@ -1246,7 +2081,7 @@ function startApp() {
   $('nav').classList.remove('hidden');
   loadCache();
   var h = (location.hash || '').slice(1);
-  go(h === 'live' || h === 'me' || h === 'bills' ? h : (me.type === 'manager' ? 'live' : 'tables'));
+  go(h === 'live' || h === 'me' || h === 'bills' || h === 'rooms' ? h : (me.type === 'manager' ? 'live' : 'tables'));
   connect();
   refreshSubscription();
 }
