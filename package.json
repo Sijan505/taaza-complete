@@ -1,0 +1,9 @@
+{
+  "name": "taaza-resort",
+  "private": true,
+  "description": "Taaza Resort website + staff app. Static site; api/ holds the push-notification function.",
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "web-push": "^3.6.7"
+  }
+}

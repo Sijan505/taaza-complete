@@ -1,0 +1,9 @@
+# Never publish local data backups (business data + guest details)
+recovery/
+taaza-backup-*/
+
+# Local tooling / secrets / docs
+.claude/
+.env*
+node_modules/
+*.md

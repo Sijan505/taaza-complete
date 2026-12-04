@@ -17,3 +17,9 @@ node_modules/
 
 # Local Supabase data backups (contains business data + payment screenshots)
 taaza-backup-*/
+
+.vercel
+.env*
+
+# Local data backups (business data + guest details)
+recovery/

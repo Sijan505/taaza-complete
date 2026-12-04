@@ -1659,6 +1659,14 @@ function placeOrder() {
 
     _taazaSafeSave('taaza_qr_orders', orderId, order);
 
+    /* Push a "new order" notification to staff phones (staff app). The
+       server reads the order from the database itself, so it only needs
+       the id. Fire-and-forget: the order is already saved either way. */
+    try {
+        fetch('/api/notify', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ orderId: orderId }), keepalive: true }).catch(function () {});
+    } catch (e) {}
+
     placedOrderId = orderId;
 
     // Show confirmation screen

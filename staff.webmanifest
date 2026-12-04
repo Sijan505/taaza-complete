@@ -1,0 +1,32 @@
+{
+  "name": "Taaza Resort Staff",
+  "short_name": "Taaza Staff",
+  "description": "Take table and room orders, see live orders and get new-order alerts.",
+  "id": "/staff",
+  "start_url": "/staff",
+  "scope": "/staff",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f2218",
+  "theme_color": "#1e3a2a",
+  "icons": [
+    {
+      "src": "/images/app/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/app/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/app/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

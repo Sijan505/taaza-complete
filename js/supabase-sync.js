@@ -132,6 +132,30 @@
   setInterval(flushOutbox, 15000);
   setTimeout(flushOutbox, 3000);
 
+  // Supabase caps every plain select at 1000 rows, silently. A single
+  // unpaged select('...') on taaza_daily_sales (1500+ rows and growing)
+  // therefore hydrated only an arbitrary 1000 of them — the rest never
+  // reached Daily Sales, the dashboard, or the room-charge dedupe checks,
+  // which is how room bills read short in Daily Sales and how a charge
+  // that WAS recorded got recorded a second time. Pages through by
+  // primary key until a short page comes back. buildQuery() must return
+  // a fresh builder each call (builders can't be reused once awaited).
+  // Resolves to the same { data, error } shape a single select does.
+  var PAGE_SIZE = 1000;
+  function fetchAllRows(table, buildQuery) {
+    var all = [];
+    function page(from) {
+      return buildQuery().order(pkCol(table), { ascending: true }).range(from, from + PAGE_SIZE - 1).then(function (res) {
+        if (res.error) return { data: null, error: res.error };
+        var rows = res.data || [];
+        all = all.concat(rows);
+        if (rows.length < PAGE_SIZE) return { data: all, error: null };
+        return page(from + PAGE_SIZE);
+      });
+    }
+    return page(0);
+  }
+
   function safeSet(table, id, data) {
     var row = { data: stripScreenshot(data), updated_at: nowIso() };
     row[pkCol(table)] = id;
@@ -426,6 +450,29 @@
     // Grab original localStorage.setItem BEFORE patching
     var _origSetItem = Storage.prototype.setItem;
 
+    // ---- New-database guard -------------------------------------------
+    // Every admin device keeps a full working copy of the data in
+    // localStorage, and hydration REPLACES that copy with whatever the
+    // server returns. Pointed at a brand-new (empty) database — e.g. the
+    // free Supabase project was paused/lost and a new one was set up in
+    // supabase-config.js — that would wipe every device's copy of all
+    // Daily Sales history. So remember which database this device's data
+    // came from; if the configured one differs, stop hydration from
+    // touching local data until the owner chooses to upload this device's
+    // data into the new database (or to discard it).
+    var DATA_SOURCE_KEY = 'taaza_data_source';
+    var _currentSource  = window.TAAZA_SUPABASE_CONFIG.url;
+    var _hydrationBlocked = false;
+    (function () {
+      var stored = null;
+      try { stored = localStorage.getItem(DATA_SOURCE_KEY); } catch (e) {}
+      if (!stored) {
+        try { _origSetItem.call(localStorage, DATA_SOURCE_KEY, _currentSource); } catch (e) {}
+      } else if (stored !== _currentSource) {
+        _hydrationBlocked = true;
+      }
+    }());
+
     // Records a local write's timestamp both in memory and in
     // LAST_WRITE_TS_KEY (via the un-patched setItem, so this bookkeeping
     // write itself never gets mistaken for a trackable key) — see the
@@ -463,6 +510,7 @@
     // RESYNC_GUARD_MS check above. Wrapped in try/finally so a render
     // that throws can't leave _syncInProgress stuck true forever.
     function applyLocal(key, value) {
+      if (_hydrationBlocked) return;
       if (Date.now() - (_lastLocalWriteAt[key] || 0) < RESYNC_GUARD_MS) return;
       _syncInProgress = true;
       try {
@@ -549,7 +597,10 @@
             return _mergeIntoServer(key, ops, attempt + 1);
           }
           // Mirror the merged server state locally so this device also
-          // picks up other devices' items it was missing.
+          // picks up other devices' items it was missing. Not while a new,
+          // not-yet-seeded database is connected: the merged result would
+          // be just this one edit, replacing this device's whole list.
+          if (_hydrationBlocked) return;
           _syncInProgress = true;
           try {
             _origSetItem.call(localStorage, key, JSON.stringify(merged));
@@ -608,21 +659,34 @@
     // (reload, another device, or the realtime subscription firing)
     // pulled it straight back in, making the delete look like it never
     // took effect. Same pattern already used below for saveQrOrders.
+    //
+    // Only items that actually changed versus the previous local array
+    // are upserted. This used to upsert EVERY item on every save — 1500+
+    // requests for one new Daily Sales line — which both flooded the
+    // connection (individual writes failing under load) and let a device
+    // holding a stale copy push old values back over newer ones (e.g. a
+    // room order reverting from served to pending, or a settled
+    // reservation reverting to Pending). Falls back to upserting
+    // everything only when there's no usable previous array to diff.
     function syncCollectionKey(key, data, prevRaw) {
       if (!Array.isArray(data)) return;
+      var prev = null;
+      try { prev = prevRaw ? JSON.parse(prevRaw) : null; } catch (e) { prev = null; }
+      if (!Array.isArray(prev)) {
+        data.forEach(function (item) { if (item.id) safeSet(key, item.id, item); });
+        return;
+      }
+      var prevMap = {};
+      prev.forEach(function (item) { if (item && item.id) prevMap[item.id] = JSON.stringify(item); });
+      var newIds = {};
       data.forEach(function (item) {
-        if (item.id) safeSet(key, item.id, item);
+        if (!item || !item.id) return;
+        newIds[item.id] = true;
+        if (prevMap[item.id] !== JSON.stringify(item)) safeSet(key, item.id, item);
       });
-      if (!prevRaw) return;
-      try {
-        var prev = JSON.parse(prevRaw);
-        if (!Array.isArray(prev)) return;
-        var newIds = {};
-        data.forEach(function (item) { if (item.id) newIds[item.id] = true; });
-        prev.forEach(function (item) {
-          if (item.id && !newIds[item.id]) safeDelete(key, item.id);
-        });
-      } catch (e) {}
+      prev.forEach(function (item) {
+        if (item && item.id && !newIds[item.id]) safeDelete(key, item.id);
+      });
     }
 
     // Patch localStorage.setItem to auto-sync on admin writes
@@ -656,7 +720,7 @@
         var prev = [];
         try { prev = JSON.parse(localStorage.getItem('taaza_qr_orders') || '[]'); } catch (e) {}
         var prevIdMap = {};
-        prev.forEach(function (o) { prevIdMap[o.id] = true; });
+        prev.forEach(function (o) { prevIdMap[o.id] = JSON.stringify(o); });
 
         _origSaveQr(arr);
 
@@ -666,7 +730,12 @@
         Object.keys(prevIdMap).forEach(function (id) {
           if (!newIdMap[id]) safeDelete('taaza_qr_orders', id);
         });
-        arr.forEach(function (o) { safeSet('taaza_qr_orders', o.id, o); });
+        // Changed orders only — same reasoning as syncCollectionKey: a
+        // whole-list upsert let a stale device flip other devices'
+        // served orders back to pending.
+        arr.forEach(function (o) {
+          if (prevIdMap[o.id] !== JSON.stringify(o)) safeSet('taaza_qr_orders', o.id, o);
+        });
       };
     }
 
@@ -715,7 +784,7 @@
     // recovery when realtime looks dead — NOT on a timer.
     function refreshCollection(table, opts) {
       opts = opts || {};
-      db.from(table).select('data,updated_at').then(function (res) {
+      fetchAllRows(table, function () { return db.from(table).select('data,updated_at'); }).then(function (res) {
         if (res.error) { console.error('[Taaza]', table, 'fetch error:', res.error); return; }
         _bumpLastSeen(table, res.data || []);
         var items = (res.data || []).map(function (row) { return row.data; });
@@ -801,7 +870,7 @@
       opts = opts || {};
       var since = _lastSeen[table];
       if (!since) { refreshCollection(table, opts); return; }
-      db.from(table).select('data,updated_at').gt('updated_at', since).then(function (res) {
+      fetchAllRows(table, function () { return db.from(table).select('data,updated_at').gt('updated_at', since); }).then(function (res) {
         if (res.error) { console.error('[Taaza]', table, 'incremental fetch error:', res.error); return; }
         var raw = res.data || [];
         if (!raw.length) return;
@@ -892,6 +961,172 @@
         }
       };
     }
+
+    // ---- Backup restore / new-database seeding -------------------------
+    // Uploads a backup snapshot ({ data: { <localStorage key>: value } },
+    // as produced by admin.html's downloadFullBackup, or this device's
+    // own localStorage) into the CURRENT database. Insert-only: a record
+    // that already exists in the database is never overwritten, so
+    // restoring an older backup can't undo newer edits — it only fills in
+    // what's missing. Resolves to { counts }, rejects on the first error.
+    var RESTORE_COLLECTIONS = ['taaza_daily_sales', 'taaza_reservations', 'taaza_orders', 'taaza_qr_orders'];
+    function _insertMissingRows(table, rows) {
+      var CHUNK = 200, i = 0;
+      function next() {
+        if (i >= rows.length) return Promise.resolve();
+        var part = rows.slice(i, i + CHUNK); i += CHUNK;
+        return db.from(table).upsert(part, { onConflict: pkCol(table), ignoreDuplicates: true }).then(function (res) {
+          if (res.error) throw res.error;
+          return next();
+        });
+      }
+      return next();
+    }
+    function _restoreSyncKey(key, value) {
+      return db.from('taaza_sync').select('data,updated_at').eq('key', key).maybeSingle().then(function (res) {
+        if (res.error) throw res.error;
+        if (!res.data) {
+          return db.from('taaza_sync').insert({ key: key, data: value, updated_at: nowIso() }).then(function (w) { if (w.error) throw w.error; });
+        }
+        // Existing list: add only the items it doesn't already have.
+        if (_isIdArray(value)) {
+          var base = Array.isArray(res.data.data) ? res.data.data : Object.values(res.data.data || {});
+          var have = {};
+          base.forEach(function (x) { if (x && x.id != null) have[String(x.id)] = true; });
+          var missing = value.filter(function (x) { return !have[String(x.id)]; });
+          if (missing.length) return _mergeIntoServer(key, { upserts: missing, removes: [] });
+        }
+      });
+    }
+    function restoreSnapshot(snapshot) {
+      var data = (snapshot && snapshot.data) || {};
+      var counts = {};
+      var now = nowIso();
+      // One-time legacy migrations must never run over restored data —
+      // the room-charges one would re-synthesize Room Charges rows from
+      // reservation deposits and double-count room revenue.
+      var flags = ['daily_sales_migrated', 'room_charges_migrated', 'tables_migrated'].map(function (k) {
+        return { key: k, data: { done: true, restored: true }, updated_at: now };
+      });
+      var chain = db.from('taaza_meta').upsert(flags, { onConflict: 'key', ignoreDuplicates: true }).then(function (res) {
+        if (res.error) throw res.error;
+      });
+      RESTORE_COLLECTIONS.forEach(function (table) {
+        var arr = Array.isArray(data[table]) ? data[table] : [];
+        var rows = arr.filter(function (x) { return x && x.id != null; }).map(function (x) {
+          return { id: String(x.id), data: stripScreenshot(x), updated_at: now };
+        });
+        counts[table] = rows.length;
+        chain = chain.then(function () { return _insertMissingRows(table, rows); });
+      });
+      var tables = data.taaza_table_orders;
+      if (tables && typeof tables === 'object' && !Array.isArray(tables)) {
+        var trows = Object.keys(tables).filter(function (t) { return tables[t]; }).map(function (t) {
+          return { id: t, data: tables[t], updated_at: now };
+        });
+        counts.taaza_tables = trows.length;
+        chain = chain.then(function () { return _insertMissingRows('taaza_tables', trows); });
+      }
+      ADMIN_SYNC_KEYS.forEach(function (key) {
+        if (data[key] == null) return;
+        counts[key] = Array.isArray(data[key]) ? data[key].length : 1;
+        chain = chain.then(function () { return _restoreSyncKey(key, data[key]); });
+      });
+      return chain.then(function () { return { counts: counts }; });
+    }
+
+    function _localSnapshot() {
+      var data = {};
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf('taaza_') !== 0) continue;
+        try { data[k] = JSON.parse(localStorage.getItem(k)); } catch (e) {}
+      }
+      return { data: data };
+    }
+
+    function _finishSourceSwitch() {
+      try { _origSetItem.call(localStorage, DATA_SOURCE_KEY, _currentSource); } catch (e) {}
+      _hydrationBlocked = false;
+      var bar = document.getElementById('taazaNewDbBar');
+      if (bar) bar.remove();
+      _lastResyncAt = 0;
+      resyncAllIfStale();
+    }
+
+    window._taazaDB.restore = restoreSnapshot;
+    window._taazaDB.isNewDatabasePending = function () { return _hydrationBlocked; };
+
+    // Shown on the admin page when a different database is connected
+    // than the one this device's data came from.
+    function _showNewDatabasePrompt() {
+      if (!_hydrationBlocked || document.getElementById('taazaNewDbBar')) return;
+      var snap = _localSnapshot().data;
+      var n = function (k) { return Array.isArray(snap[k]) ? snap[k].length : 0; };
+      var bar = document.createElement('div');
+      bar.id = 'taazaNewDbBar';
+      bar.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:100000;background:#7c2d12;color:#fff;padding:12px 16px;font:600 14px Inter,Arial,sans-serif;display:flex;flex-wrap:wrap;gap:10px;align-items:center;box-shadow:0 2px 10px rgba(0,0,0,.3)';
+      var msg = document.createElement('span');
+      msg.style.cssText = 'flex:1;min-width:240px';
+      msg.textContent = '⚠️ A new database is connected. This device still holds ' +
+        n('taaza_daily_sales') + ' Daily Sales records, ' + n('taaza_reservations') + ' reservations and ' +
+        n('taaza_qr_orders') + ' room/table orders from the previous one. Nothing on this device has been changed.';
+      var up = document.createElement('button');
+      up.textContent = 'Upload this device’s data to the new database';
+      up.style.cssText = 'background:#fff;color:#7c2d12;border:0;border-radius:6px;padding:8px 12px;font-weight:700;cursor:pointer';
+      var skip = document.createElement('button');
+      skip.textContent = 'Use the new database as it is';
+      skip.style.cssText = 'background:transparent;color:#fff;border:1px solid #fff;border-radius:6px;padding:8px 12px;font-weight:600;cursor:pointer';
+      bar.appendChild(msg); bar.appendChild(up); bar.appendChild(skip);
+      document.body.appendChild(bar);
+      up.onclick = function () {
+        up.disabled = true; up.textContent = 'Uploading…';
+        restoreSnapshot(_localSnapshot()).then(function (res) {
+          alert('Uploaded to the new database:\n' + Object.keys(res.counts).map(function (k) { return k.replace('taaza_', '') + ': ' + res.counts[k]; }).join('\n'));
+          _finishSourceSwitch();
+        }).catch(function (e) {
+          console.error('[Taaza] upload to new database failed:', e);
+          alert('Upload failed: ' + (e && e.message ? e.message : e) + '\n\nNothing on this device was changed. Check that supabase-schema.sql has been run in the new database, then try again.');
+          up.disabled = false; up.textContent = 'Upload this device’s data to the new database';
+        });
+      };
+      skip.onclick = function () {
+        if (!confirm('Replace this device’s data with what is in the new database?\n\nDownload a backup first (Daily Sales → Backup) if you might need this device’s data later.')) return;
+        _finishSourceSwitch();
+      };
+    }
+
+    // Outage banner: anything still queued for upload means the database
+    // couldn't be reached. Those records are safe on this device and go up
+    // automatically once it's reachable again (outbox / pending merges).
+    function _unsyncedCount() {
+      var n = 0;
+      try { n += (JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]') || []).length; } catch (e) {}
+      try { n += (JSON.parse(localStorage.getItem(PENDING_OPS_KEY) || '[]') || []).length; } catch (e) {}
+      return n;
+    }
+    function _updateOfflineBanner() {
+      var n = _unsyncedCount();
+      var bar = document.getElementById('taazaOfflineBar');
+      if (!n) { if (bar) bar.remove(); return; }
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'taazaOfflineBar';
+        bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:99999;background:#991b1b;color:#fff;padding:10px 14px;border-radius:10px;font:600 13px Inter,Arial,sans-serif;display:flex;flex-wrap:wrap;gap:10px;align-items:center;box-shadow:0 4px 16px rgba(0,0,0,.3)';
+        var msg = document.createElement('span');
+        msg.id = 'taazaOfflineMsg';
+        msg.style.cssText = 'flex:1;min-width:220px';
+        var btn = document.createElement('button');
+        btn.textContent = 'Download backup';
+        btn.style.cssText = 'background:#fff;color:#991b1b;border:0;border-radius:6px;padding:7px 12px;font-weight:700;cursor:pointer';
+        btn.onclick = function () { if (typeof downloadFullBackup === 'function') downloadFullBackup(); };
+        bar.appendChild(msg); bar.appendChild(btn);
+        document.body.appendChild(bar);
+      }
+      document.getElementById('taazaOfflineMsg').textContent = '⚠️ Database not reachable — ' + n +
+        ' change(s) are saved on this device and will upload automatically when it is back. Don’t clear this browser’s data; download a backup to be safe.';
+    }
+    setInterval(_updateOfflineBanner, 5000);
 
     // Set up all real-time listeners
     function setupListeners() {
@@ -996,7 +1231,7 @@
       // guarded by a taaza_meta flag so this only runs once ever.
       db.from('taaza_meta').select('data').eq('key', 'room_charges_migrated').maybeSingle().then(function (res) {
         if (res.data) return;
-        db.from('taaza_reservations').select('data').then(function (resRes) {
+        fetchAllRows('taaza_reservations', function () { return db.from('taaza_reservations').select('data'); }).then(function (resRes) {
           var reservations = (resRes.data || []).map(function (row) { return row.data; });
           var count = 0;
           reservations.forEach(function (r) {
@@ -1080,10 +1315,15 @@
         .subscribe(_onChannelStatus('taaza_meta_notifications'));
     }
 
+    function _adminReady() {
+      setupListeners();
+      _showNewDatabasePrompt();
+      _updateOfflineBanner();
+    }
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', setupListeners);
+      document.addEventListener('DOMContentLoaded', _adminReady);
     } else {
-      setTimeout(setupListeners, 200);
+      setTimeout(_adminReady, 200);
     }
   }
 

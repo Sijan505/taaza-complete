@@ -5,6 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Panel — Taaza Resort</title>
     <link rel="icon" href="/images/logo-dark.png" type="image/png">
+    <!-- Installable staff app (PWA): "Add to Home Screen" on Android / iPhone -->
+    <link rel="manifest" href="/admin.webmanifest">
+    <meta name="theme-color" content="#1e3a2a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Taaza Admin">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="apple-touch-icon" href="/images/app/icon-180.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -850,6 +858,7 @@
                     </div>
                     <div class="dash-header-actions">
                         <button id="dashEnableAlertsBtn" onclick="_requestOrderNotifPermission()" class="dash-hdr-btn dash-hdr-blue" style="display:none">&#x1F514; Enable Desktop Alerts</button>
+                        <button onclick="openAppDownload()" class="dash-hdr-btn dash-hdr-green">&#x1F4F2; Staff App</button>
                         <button onclick="showQR()" class="dash-hdr-btn dash-hdr-blue">&#x1F4F7; QR Code</button>
                         <button onclick="showTab('dailySales')" class="dash-hdr-btn dash-hdr-green">&#x1F4C8; Sales Report</button>
                     </div>
@@ -1954,10 +1963,9 @@
                         <div style="display:flex;gap:10px;flex-wrap:wrap">
                             <button onclick="clearOutsideCart()" style="flex:1 1 80px;background:#fff;border:1.5px solid var(--border);color:var(--mid);padding:12px;border-radius:8px;cursor:pointer;font-weight:600;font-size:0.9rem;font-family:Inter,sans-serif">Clear</button>
                             <button onclick="saveOutsideOrderOnly()" style="flex:2 1 130px;background:#fff;border:1.5px solid var(--gold);color:var(--green-deep);padding:12px;border-radius:8px;cursor:pointer;font-weight:700;font-size:0.9rem;font-family:Inter,sans-serif">&#x1F4BE; Save Order</button>
-                            <button onclick="saveOutsideOrderToSales()" style="flex:2 1 150px;background:var(--gold);color:var(--green-deep);border:none;padding:12px;border-radius:8px;cursor:pointer;font-weight:700;font-size:0.9rem;font-family:Inter,sans-serif">&#x2705; Save &amp; Bill</button>
                             <button class="admin-print-btn" onclick="printOutsideBill()" style="flex:2 1 130px;background:var(--green);color:#fff;border:none;padding:12px;border-radius:8px;cursor:pointer;font-weight:700;font-size:1rem;font-family:Inter,sans-serif">&#x1F5A8; Print Bill</button>
                         </div>
-                        <p style="font-size:0.74rem;color:var(--mid);margin-top:8px;text-align:center"><strong>Save Order</strong> records it as unbilled — it won't count in Daily Sales until its bill is printed. <strong>Save &amp; Bill</strong> records it <em>and</em> adds it to Daily Sales right away (like issuing a swim ticket), no printer needed — you can still print its bill later from Today's Counter Sales.</p>
+                        <p style="font-size:0.74rem;color:var(--mid);margin-top:8px;text-align:center"><strong>Save Order</strong> records it as unbilled — it won't count in Daily Sales until its bill is printed. Print it later from Today's Counter Sales to add it.</p>
                     </div>
 
                     <!-- Today's history -->
@@ -2224,6 +2232,9 @@
                         <button class="ds-action-btn" onclick="clearSalesFilters()">Clear Filters</button>
                         <button class="ds-action-btn" onclick="exportDailySalesCSV()">&#x2B07;&#xFE0F; Export CSV</button>
                         <button class="ds-action-btn" onclick="printDailySalesReport()">&#x1F5A8; Print Report</button>
+                        <button class="ds-action-btn" onclick="downloadFullBackup()" title="Save every record on this device to a file — works even when the database is down">&#x1F4BE; Backup</button>
+                        <button class="ds-action-btn" onclick="document.getElementById('restoreBackupInput').click()" title="Upload a backup file into the database (only adds what is missing)">&#x267B;&#xFE0F; Restore</button>
+                        <input type="file" id="restoreBackupInput" accept=".json,application/json" style="display:none" onchange="restoreBackupFile(this)">
                         <button onclick="clearDailySales()" style="background:var(--danger);color:#fff;border:none;padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:700;font-size:0.82rem;font-family:Inter,sans-serif">Clear All Records</button>
                     </div>
                 </div>
@@ -3267,22 +3278,15 @@
 
 <script src="js/script.js?v=2"></script>
 <script src="js/weather.js?v=2"></script>
+<script src="js/staff-config.js?v=1"></script>
 <script>
 /* =============================================================
    ADMIN PANEL — Standalone Script
    ============================================================= */
 /* ===== ACCOUNTS =====
-   Owner  : use OWNER_PASSWORD below
-   Staff  : use entries in STAFF_ACCOUNTS
+   OWNER_PASSWORD, STAFF_ACCOUNTS, table count and room numbers now live in
+   js/staff-config.js, shared with the staff app (staff.html).
    ===================================================== */
-var OWNER_PASSWORD   = '03402326';
-var STAFF_ACCOUNTS   = [
-    { name: 'Waiter 1', password: 'waiter1',  type: 'waiter'  },
-    { name: 'Waiter 2', password: 'waiter2',  type: 'waiter'  },
-    { name: 'Waiter 3', password: 'waiter3',  type: 'waiter'  },
-    { name: 'Manager',  password: 'manager1', type: 'manager' },
-    { name: 'Cezvora',  password: '9090',     type: 'manager' },
-];
 var currentRole      = null;
 var currentStaffName = null;
 var currentStaffType = null;   /* 'waiter' | 'manager' | null */
@@ -3423,15 +3427,23 @@ function renderActiveSessions() {
 
 /* ===== AUTH ===== */
 function checkAuth() {
-    if (sessionStorage.getItem('taaza_admin_auth') === '1') {
-        currentRole      = sessionStorage.getItem('taaza_admin_role') || 'staff';
-        currentStaffName = sessionStorage.getItem('taaza_admin_name') || 'Staff';
-        currentStaffType = sessionStorage.getItem('taaza_admin_type') || null;
+    if (localStorage.getItem('taaza_admin_auth') === '1') {
+        currentRole      = localStorage.getItem('taaza_admin_role') || 'staff';
+        currentStaffName = localStorage.getItem('taaza_admin_name') || 'Staff';
+        currentStaffType = localStorage.getItem('taaza_admin_type') || null;
+        /* Login now survives closing the app, so drop a saved session whose
+           staff account has since been removed from STAFF_ACCOUNTS. */
+        if (currentRole === 'staff' && !STAFF_ACCOUNTS.some(function(a) { return a.name === currentStaffName; })) {
+            ['auth', 'role', 'name', 'type'].forEach(function(k) { localStorage.removeItem('taaza_admin_' + k); });
+            currentRole = currentStaffName = currentStaffType = null;
+            return;
+        }
         document.getElementById('adminLogin').style.display = 'none';
         seedNepaliData();
         document.getElementById('adminMain').style.display = 'block';
         updateStats();
         applyRoleRestrictions();
+        _openStaffHomeTab();
         setTimeout(initWeatherWidget, 200);
         initSessionTracking();
         _updateEnableAlertsButton();
@@ -3456,10 +3468,10 @@ function doLogin() {
     }
 
     if (currentRole) {
-        sessionStorage.setItem('taaza_admin_auth', '1');
-        sessionStorage.setItem('taaza_admin_role', currentRole);
-        sessionStorage.setItem('taaza_admin_name', currentStaffName);
-        sessionStorage.setItem('taaza_admin_type', currentStaffType || '');
+        localStorage.setItem('taaza_admin_auth', '1');
+        localStorage.setItem('taaza_admin_role', currentRole);
+        localStorage.setItem('taaza_admin_name', currentStaffName);
+        localStorage.setItem('taaza_admin_type', currentStaffType || '');
         document.getElementById('adminLogin').style.display = 'none';
         document.getElementById('loginError').style.display = 'none';
         seedNepaliData();
@@ -3467,6 +3479,7 @@ function doLogin() {
         document.getElementById('adminMain').style.display = 'block';
         updateStats();
         applyRoleRestrictions();
+        _openStaffHomeTab();
         setTimeout(initWeatherWidget, 200);
         initSessionTracking();
         _updateEnableAlertsButton();
@@ -3482,12 +3495,18 @@ function doLogout() {
     if (confirm('Are you sure you want to logout?')) {
         auditLog('LOGOUT', 'auth', (currentStaffName || 'Unknown') + ' logged out');
         removeMySession();
-        sessionStorage.removeItem('taaza_admin_auth');
-        sessionStorage.removeItem('taaza_admin_role');
-        sessionStorage.removeItem('taaza_admin_name');
-        sessionStorage.removeItem('taaza_admin_type');
+        localStorage.removeItem('taaza_admin_auth');
+        localStorage.removeItem('taaza_admin_role');
+        localStorage.removeItem('taaza_admin_name');
+        localStorage.removeItem('taaza_admin_type');
         location.reload();
     }
+}
+
+/* Waiters open straight onto Dine In (taking table orders); managers and
+   the owner keep the Dashboard overview. */
+function _openStaffHomeTab() {
+    if (currentStaffType === 'waiter') showTab('tableBills');
 }
 
 function _isManagerOrAbove() {
@@ -5037,9 +5056,11 @@ function deleteReservation(id) {
 
     saveData('taaza_reservations', list.filter(function(x) { return x.id !== id; }));
 
+    /* Every Room Charges row for this reservation, Edit Bill payments
+       ('-billedit-<ts>') included — those used to be left behind as
+       orphaned revenue. */
     var sales = getData(SALES_KEY);
-    var linkedIds = [id + '-advance', id + '-balance', id + '-topup'];
-    var sales2 = sales.filter(function(s) { return linkedIds.indexOf(s.id) === -1; });
+    var sales2 = sales.filter(function(s) { return !(s.type === 'reservation' && String(s.billNum) === String(id)); });
     if (sales2.length !== sales.length) saveData(SALES_KEY, sales2);
 
     auditLog('DELETE', 'Reservation', 'Deleted reservation for ' + (r.fullName || r.id) + ' (' + r.id + ')');
@@ -5483,7 +5504,15 @@ function saveResBillChanges() {
     saveData('taaza_reservations', list);
     _syncReservationDiscount(target);
 
-    if (depositDelta > 0) {
+    /* Only the part of this payment that covers room charges not yet in
+       Daily Sales is a new Room Charges line. The rest of r.deposit
+       pays for room food / swim, which reach Daily Sales as their own
+       lines when served / issued — booking the whole payment here too
+       counted that food twice, and a payment that re-covered an
+       already-recorded room charge counted the room twice. */
+    var roomUnrecorded = Math.max(0, newTotal - _reservationRoomChargeRecorded(target));
+    var roomPay        = Math.min(Math.max(0, depositDelta), roomUnrecorded);
+    if (roomPay > 0) {
         var paySalesId = target.id + '-billedit-' + Date.now();
         var paySales    = getData(SALES_KEY);
         paySales.push({
@@ -5491,10 +5520,16 @@ function saveResBillChanges() {
             billNum: target.id, orderNum: target.id, roomNum: target.roomNumber || null,
             guestName: target.fullName || '', date: todayStr(),
             time: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
-            items: [], sub: depositDelta, discount: 0, taxAmt: 0, grand: depositDelta,
+            items: [], sub: roomPay, discount: 0, taxAmt: 0, grand: roomPay,
             paymentMethod: 'Cash', paymentStatus: 'Paid', createdAt: new Date().toISOString()
         });
         saveData(SALES_KEY, paySales);
+    }
+    /* Once settled, Daily Sales' room lines must equal the final room
+       total — e.g. a discount added after the guest already paid. */
+    if (target.balancePaid) {
+        _ensureReservationRoomChargeRecorded(target, 'topup');
+        _syncReservationDiscount(target);
     }
 
     /* Commit the staged room-order changes — removals resolved only
@@ -5558,9 +5593,9 @@ function markBalancePaid(reservationId) {
 
     /* bal (from _getBalanceDue) covers room + any unpaid room food
        orders / swim tickets. Only the room portion is new revenue to
-       record here — food and swim totals were already pushed to Daily
-       Sales of their own accord (served food orders, swim ticket
-       creation), so re-adding them under "Room Charges" would double
+       record here — food and swim reach Daily Sales on their own lines
+       once their bills are printed (room order "Print & Bill" or the
+       folio, room swim tickets at issue), so re-adding them under "Room Charges" would double
        count them. r.deposit, however, is the guest-facing "amount
        paid" tracker used by the invoice (grandTotal - deposit), so it
        must absorb the *full* bal or the invoice keeps showing food/
@@ -5584,22 +5619,17 @@ function markBalancePaid(reservationId) {
        coexist without overwriting each other. Skipped when there's no
        room portion left (e.g. the room was already balancePaid and
        this run is only settling food/swim added since). */
-    if (roomBal > 0) {
-        var salesId  = reservationId + '-balance';
-        var salesRec = {
-            id: salesId, source: 'Room Charges', type: 'reservation', subtype: 'balance',
-            billNum: reservationId, orderNum: reservationId, roomNum: r.roomNumber || null,
-            guestName: r.fullName || '', date: r.balancePaidAt.slice(0, 10),
-            time: new Date(r.balancePaidAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
-            items: [], sub: roomBal, discount: 0, taxAmt: 0, grand: roomBal,
-            paymentMethod: 'Cash', paymentStatus: 'Paid', createdAt: r.balancePaidAt
-        };
-        var salesList = getData(SALES_KEY);
-        salesList.push(salesRec);
-        saveData(SALES_KEY, salesList);
+    /* Reconciles against every Room Charges row already recorded for
+       this stay (advance, earlier balance, Edit Bill payments) instead
+       of blindly pushing roomBal — so a room charge that was already
+       recorded can never be recorded a second time. */
+    if (roomBal > 0 || _reservationRoomChargeRecorded(r) !== (Number(r.total) || 0)) {
+        _ensureReservationRoomChargeRecorded(r, 'balance', { at: r.balancePaidAt, paymentMethod: 'Cash' });
     }
     _syncReservationDiscount(r);
     if (r.roomNumber) _markRoomOrdersServed(r.roomNumber);
+    if (r.roomNumber) _markRoomSwimTicketsPaid(r.roomNumber);
+    if (typeof renderDailySales === 'function' && document.getElementById('salesDate')) renderDailySales();
 
     /* Earn loyalty points on the remaining balance amount */
     if (r.phone && bal > 0) {
@@ -6183,9 +6213,9 @@ function printMenuQR() {
    DINE IN — Table Management & Billing
    ============================================================= */
 var TABLE_KEY           = 'taaza_table_orders';
-var TOTAL_TABLES        = 6;   // increase this to add more tables
-var TOTAL_ROOMS         = 4;   // increase this to add more guest rooms
-var ROOM_NUMBERS        = [101, 102, 103, 104]; // keep this list in sync with TOTAL_ROOMS above
+var TOTAL_TABLES        = TAAZA_TABLE_COUNT;           // set in js/staff-config.js
+var TOTAL_ROOMS         = TAAZA_ROOM_NUMBERS.length;
+var ROOM_NUMBERS        = TAAZA_ROOM_NUMBERS.slice(); // set in js/staff-config.js
 var activeTable         = null;
 var DINEIN_SETTINGS_KEY = 'taaza_dinein_settings';
 var _tblHistoryOpen     = false;
@@ -7384,26 +7414,6 @@ function saveOutsideOrderOnly() {
     clearOutsideCart();
     renderOutsideOrders();
     showBanner('&#x2705; Order saved — Bill #' + order.billNum + ' (Rs. ' + order.total.toLocaleString() + '). Print it to add it to Daily Sales.');
-}
-
-/* "Save & Bill" — records the counter order AND books it into Daily
-   Sales in one step, without opening the print dialog. This is the
-   Swimming Tickets model: issuing a swim ticket counts toward Daily
-   Sales immediately, no separate print step. Reuses
-   _markOutsideOrderPrinted (the single place an outside order reaches
-   Daily Sales), so the order is flagged billed and its linked sales
-   row is created exactly as a printed bill would create it — the only
-   difference is no paper/PDF is produced now. The bill can still be
-   printed later from Today's Counter Sales (a reprint won't
-   double-count it). */
-function saveOutsideOrderToSales() {
-    var order = _recordOutsideOrder();
-    if (!order) return;
-    _markOutsideOrderPrinted(order.billNum);
-    clearOutsideCart();
-    renderOutsideOrders();
-    if (typeof renderDailySales === 'function' && document.getElementById('salesDate')) renderDailySales();
-    showBanner('&#x2705; Order saved &amp; added to Daily Sales — Bill #' + order.billNum + ' (Rs. ' + order.total.toLocaleString() + '). Print its bill anytime from Today\'s Counter Sales.');
 }
 
 /* Prints a bill from Outside Orders history — the counterpart to
@@ -8609,30 +8619,76 @@ function saveEditSwimChanges() {
    '-advance' and '-balance' entries, if either fired) and the
    reservation's actual total — a reconciliation, not a fresh add, so
    it never double-counts money already recorded by those hooks. */
-function _ensureReservationRoomChargeRecorded(r) {
-    var sales = getData(SALES_KEY);
-    var recorded = sales
-        .filter(function(s) { return s.id === (r.id + '-advance') || s.id === (r.id + '-balance') || s.id === (r.id + '-topup'); })
-        .reduce(function(sum, s) { return sum + (s.grand || 0); }, 0);
-
-    var due = Math.max(0, (r.total || 0) - recorded);
-    if (due <= 0) return;
-
-    var salesId = r.id + '-topup';
-    if (sales.some(function(s) { return s.id === salesId; })) return;
-
-    var now = new Date();
-    sales.push({
-        id: salesId, source: 'Room Charges', type: 'reservation', subtype: 'topup',
-        billNum: r.id, orderNum: r.id, roomNum: r.roomNumber || null,
-        guestName: r.fullName || '', date: todayStr(),
-        time: now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
-        items: [], sub: due, discount: 0, taxAmt: 0, grand: due,
-        paymentMethod: (r.paymentMethod || '').indexOf('Online') !== -1 ? 'Online' : 'Cash',
-        paymentStatus: 'Paid', createdAt: now.toISOString()
+/* Every Room Charges ledger row for one reservation — advance, balance,
+   topup AND every Edit Bill payment ('-billedit-<ts>'). All of them
+   carry type 'reservation' + billNum = reservation id. The dedupe
+   checks used to look only at the advance/balance/topup ids, so an
+   Edit Bill payment was invisible to them and the same room charge got
+   recorded twice. */
+function _reservationRoomChargeRows(r, sales) {
+    return (sales || getData(SALES_KEY)).filter(function(s) {
+        return s.type === 'reservation' && String(s.billNum) === String(r.id);
     });
-    saveData(SALES_KEY, sales);
-    auditLog('CREATE', 'Daily Sales', 'Room charges Rs.' + due + ' recorded for ' + (r.fullName || r.id) + ' on bill print (was missing from Daily Sales)');
+}
+function _reservationRoomChargeRecorded(r, sales) {
+    return _reservationRoomChargeRows(r, sales).reduce(function(sum, s) { return sum + (Number(s.grand) || 0); }, 0);
+}
+
+/* Reconciles a SETTLED reservation's Room Charges rows to exactly its
+   room total (r.total) — both directions:
+     - short: adds the missing amount, into the existing '-<subtype>'
+       row if there is one (a reservation can be settled more than once,
+       e.g. re-settled after new food), else as a new row;
+     - over:  a discount entered after payment left more recorded than
+       the guest was finally billed, so trims the excess off the newest
+       rows first, dropping any row that reaches zero.
+   Room food orders / swim tickets are their own Daily Sales lines and
+   are deliberately not part of this. */
+function _ensureReservationRoomChargeRecorded(r, subtype, opts) {
+    subtype = subtype || 'topup';
+    opts = opts || {};
+    var sales = getData(SALES_KEY);
+    var mine  = _reservationRoomChargeRows(r, sales);
+    var recorded = mine.reduce(function(sum, s) { return sum + (Number(s.grand) || 0); }, 0);
+    var diff = (Number(r.total) || 0) - recorded;
+    if (diff === 0) return;
+
+    if (diff > 0) {
+        var salesId = r.id + '-' + subtype;
+        var existing = sales.find(function(s) { return s.id === salesId; });
+        if (existing) {
+            existing.grand = (Number(existing.grand) || 0) + diff;
+            existing.sub   = (Number(existing.sub)   || 0) + diff;
+        } else {
+            var when = opts.at ? new Date(opts.at) : new Date();
+            sales.push({
+                id: salesId, source: 'Room Charges', type: 'reservation', subtype: subtype,
+                billNum: r.id, orderNum: r.id, roomNum: r.roomNumber || null,
+                guestName: r.fullName || '', date: opts.at ? opts.at.slice(0, 10) : todayStr(),
+                time: when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+                items: [], sub: diff, discount: 0, taxAmt: 0, grand: diff,
+                paymentMethod: opts.paymentMethod || ((r.paymentMethod || '').indexOf('Online') !== -1 ? 'Online' : 'Cash'),
+                paymentStatus: 'Paid', createdAt: when.toISOString()
+            });
+        }
+        saveData(SALES_KEY, sales);
+        auditLog('CREATE', 'Daily Sales', 'Room charges Rs.' + diff + ' recorded for ' + (r.fullName || r.id) + ' (was missing from Daily Sales)');
+        return;
+    }
+
+    var excess = -diff;
+    var dropIds = {};
+    mine.slice().sort(function(a, b) { return new Date(b.createdAt || 0) - new Date(a.createdAt || 0); }).forEach(function(s) {
+        if (excess <= 0) return;
+        var g = Number(s.grand) || 0;
+        var cut = Math.min(g, excess);
+        excess -= cut;
+        if (cut === g) { dropIds[s.id] = true; return; }
+        s.grand = g - cut;
+        s.sub   = (Number(s.sub) || 0) - cut;
+    });
+    saveData(SALES_KEY, sales.filter(function(s) { return !dropIds[s.id]; }));
+    auditLog('EDIT', 'Daily Sales', 'Room charges for ' + (r.fullName || r.id) + ' reduced by Rs.' + (-diff) + ' to match the final bill');
 }
 
 /* Every Room Charges push above (advance in saveReservation, balance in
@@ -8650,9 +8706,7 @@ function _ensureReservationRoomChargeRecorded(r) {
    that removes a discount later clears it back out too. */
 function _syncReservationDiscount(r) {
     var sales = getData(SALES_KEY);
-    var mine = sales.filter(function(s) {
-        return s.id === (r.id + '-advance') || s.id === (r.id + '-balance') || s.id === (r.id + '-topup');
-    });
+    var mine = _reservationRoomChargeRows(r, sales);
     if (!mine.length) return;
 
     var changed = false;
@@ -8699,14 +8753,15 @@ function _markRoomSwimTicketsPaid(roomNumber) {
 /* A room's food orders are billed through the reservation's own balance,
    not paid per-order the way a Dine-in table is. Staff can mark an order
    served by hand (markRoomOrderServed), but if they never do, "served" is
-   still the ONLY thing that deducts stock and logs an order's own Daily
-   Sales line (updateQrOrderStatus), so something has to reach it
-   eventually. Mirrors how completePayment
+   still the ONLY thing that deducts stock (updateQrOrderStatus), so
+   something has to reach it eventually. (Daily Sales is separate: an
+   order only lands there once its bill is printed — _markRoomOrderBilled.)
+   Mirrors how completePayment
    auto-flips a table's orders to served the moment its bill is paid: here,
    the moment this room's balance reads settled (markBalancePaid, or the
    isSettled branch of printReservationBill), sweep every pending/preparing
    order for the room through the exact same updateQrOrderStatus('served')
-   path a manual click would have used, so stock/sales still fire — just
+   path a manual click would have used, so stock still fires — just
    once, at checkout, instead of per-order mid-stay. */
 function _markRoomOrdersServed(roomNumber) {
     if (!roomNumber) return;
@@ -8714,7 +8769,12 @@ function _markRoomOrdersServed(roomNumber) {
         return (o.type === 'room' || (o.roomNum && !o.tableNum)) &&
             Number(o.roomNum) === Number(roomNumber) &&
             (o.status === 'pending' || o.status === 'preparing');
-    }).forEach(function(o) { updateQrOrderStatus(o.id, 'served'); });
+    }).forEach(function(o) {
+        /* One order failing must not stop the rest of the room's orders
+           from being settled and recorded. */
+        try { updateQrOrderStatus(o.id, 'served'); }
+        catch (e) { console.error('[Taaza] could not settle room order ' + o.id + ':', e); }
+    });
 }
 
 /* Room orders (QR/admin food orders billed to a room) only ever record a
@@ -8766,7 +8826,7 @@ function _reservationSwimTickets(r, sinceTs) {
 }
 
 /* Room food orders and swimming tickets billed to a room are their own
-   revenue lines (recorded to Daily Sales when served / created,
+   revenue lines (recorded to Daily Sales when their bill is printed,
    independent of the room booking) but still count toward what the
    guest owes on this stay's folio. Shared by _getBalanceDue and
    markBalancePaid so the guest-facing balance always agrees with what
@@ -8945,6 +9005,19 @@ function printReservationBill(reservationId) {
 
     var built = _buildReservationBillHtml(r);
     _printReceipt(built.title, built.bodyHtml, _releasePrintLock);
+
+    /* The folio itemizes every room food order of this stay, so printing
+       it is printing their bill — that's when they reach Daily Sales
+       (find-or-create, so a reprint never double-counts). */
+    var billedRoomOrders = false;
+    _reservationRoomOrders(r).forEach(function(o) {
+        try { if (_markRoomOrderBilled(o.id)) billedRoomOrders = true; }
+        catch (e) { console.error('[Taaza] could not bill room order ' + o.id + ':', e); }
+    });
+    if (billedRoomOrders) {
+        if (typeof renderRoomOrders === 'function') renderRoomOrders();
+        if (typeof renderDailySales === 'function' && document.getElementById('salesDate')) renderDailySales();
+    }
 
     var isSettled = _getBalanceDue(r) <= 0;
 
@@ -9352,7 +9425,11 @@ function renderDailySales() {
     var discounts  = paidSales.reduce(function(s,b){ return s + (b.discount || 0); }, 0);
     var taxes      = paidSales.reduce(function(s,b){ return s + (b.taxAmt || 0); }, 0);
     var refunds    = paidSales.reduce(function(s,b){ return s + (b.refundAmount || 0); }, 0);
-    var net        = gross - discounts - refunds;
+    /* grand is already net of each bill's discount (grand = sub −
+       discount + tax), so subtracting discounts again here understated
+       Net Sales by the full discount total. Discounts stays as an
+       informational figure; only refunds come off what was collected. */
+    var net        = gross - refunds;
     var paidCount  = paidSales.filter(function(s){ return (s.paymentStatus || 'Paid') !== 'Refunded'; }).length;
     var pendingAmt = pendingSales.reduce(function(s,b){ return s + (b.grand || 0); }, 0);
 
@@ -9787,6 +9864,77 @@ function saveEditBillChanges() {
     showBanner('&#x2705; Bill updated — new total Rs. ' + grand.toLocaleString());
 }
 
+/* ===== FULL BACKUP / RESTORE =====
+   Every admin device keeps a full working copy of the data in
+   localStorage (that's also where sales made while the database is down
+   wait to be uploaded), so a backup is taken from here — it works with
+   the database offline. Restore hands the file to the sync layer, which
+   uploads it into whichever database supabase-config.js points at,
+   adding only records that are missing (never overwriting newer ones). */
+function downloadFullBackup() {
+    var data = {};
+    for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf('taaza_') !== 0) continue;
+        try { data[k] = JSON.parse(localStorage.getItem(k)); } catch (e) { data[k] = localStorage.getItem(k); }
+    }
+    var count = function(k) { return Array.isArray(data[k]) ? data[k].length : 0; };
+    var now = new Date();
+    var snapshot = {
+        format: 'taaza-backup', version: 1,
+        createdAt: now.toISOString(),
+        createdBy: currentStaffName || 'Admin',
+        database: (window.TAAZA_SUPABASE_CONFIG || {}).url || '',
+        counts: {
+            daily_sales: count(SALES_KEY), reservations: count('taaza_reservations'),
+            qr_orders: count('taaza_qr_orders'), unsynced: count('taaza_sync_outbox') + count('taaza_sync_pending_ops')
+        },
+        data: data
+    };
+    var stamp = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0') +
+        '_' + String(now.getHours()).padStart(2, '0') + String(now.getMinutes()).padStart(2, '0');
+    var blob = new Blob([JSON.stringify(snapshot)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'taaza-backup-' + stamp + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function() { URL.revokeObjectURL(a.href); }, 5000);
+    auditLog('EXPORT', 'Backup', 'Full backup downloaded — ' + snapshot.counts.daily_sales + ' sales, ' + snapshot.counts.reservations + ' reservations');
+    showBanner('&#x1F4BE; Backup downloaded — ' + snapshot.counts.daily_sales + ' Daily Sales records, ' + snapshot.counts.reservations + ' reservations.');
+}
+
+function restoreBackupFile(input) {
+    var file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    if (!_isManagerOrAbove()) { alert('Only managers and the owner can restore a backup.'); return; }
+    if (!window._taazaDB || typeof window._taazaDB.restore !== 'function') {
+        alert('The database connection is not ready yet, so the backup cannot be uploaded right now. Try again once the page has finished loading and the database is reachable.');
+        return;
+    }
+    var reader = new FileReader();
+    reader.onload = function() {
+        var snap;
+        try { snap = JSON.parse(reader.result); } catch (e) { alert('This file is not a valid backup.'); return; }
+        if (!snap || snap.format !== 'taaza-backup' || !snap.data) { alert('This file is not a Taaza backup.'); return; }
+        var c = snap.counts || {};
+        if (!confirm('Restore backup from ' + (snap.createdAt ? new Date(snap.createdAt).toLocaleString() : 'unknown date') + '?\n\n' +
+            (c.daily_sales || 0) + ' Daily Sales records, ' + (c.reservations || 0) + ' reservations, ' + (c.qr_orders || 0) + ' orders.\n\n' +
+            'Only records missing from the database are added — nothing already there is changed or deleted.')) return;
+        showBanner('&#x267B;&#xFE0F; Restoring backup…');
+        window._taazaDB.restore(snap).then(function(res) {
+            auditLog('IMPORT', 'Backup', 'Backup from ' + (snap.createdAt || '?') + ' restored into the database');
+            alert('Backup restored. Records checked:\n' + Object.keys(res.counts).map(function(k) { return k.replace('taaza_', '') + ': ' + res.counts[k]; }).join('\n') +
+                '\n\nThe page will reload to show the restored data.');
+            location.reload();
+        }).catch(function(e) {
+            console.error('[Taaza] restore failed:', e);
+            alert('Restore failed: ' + (e && e.message ? e.message : e) + '\n\nCheck the database is reachable and that supabase-schema.sql has been run in it, then try again.');
+        });
+    };
+    reader.readAsText(file);
+}
+
 function exportDailySalesCSV() {
     var sales = _filteredSales().slice().sort(function(a,b){ return new Date(a.createdAt || 0) - new Date(b.createdAt || 0); });
     if (!sales.length) { alert('No sales to export for the current filters.'); return; }
@@ -10044,7 +10192,7 @@ function printDailySalesReport() {
     var discounts = paidSales.reduce(function(s,b){ return s + (b.discount || 0); }, 0);
     var taxes     = paidSales.reduce(function(s,b){ return s + (b.taxAmt || 0); }, 0);
     var refunds   = paidSales.reduce(function(s,b){ return s + (b.refundAmount || 0); }, 0);
-    var net       = gross - discounts - refunds;
+    var net       = gross - refunds; /* grand is already after discount — see renderDailySales */
 
     var rows = sales.slice().sort(function(a,b){ return new Date(a.createdAt || 0) - new Date(b.createdAt || 0); }).map(function(s) {
         var ref = s.tableNum != null ? ('T-' + s.tableNum) : s.roomNum != null ? ('Room ' + s.roomNum) : '—';
@@ -12756,57 +12904,112 @@ function updateQrOrderStatus(id, newStatus) {
     saveQrOrders(orders);
 
     var isRoom = o.type === 'room' || (o.roomNum && !o.tableNum);
-    if (isRoom) { renderRoomOrders(); } else { renderQrOrders(); }
 
-    showBanner('Order ' + id + ' marked as ' + newStatus + '!');
+    /* "Served" no longer touches Daily Sales — a room order only reaches
+       the ledger once its bill is actually printed (_markRoomOrderBilled,
+       via printRoomOrderBill or the reservation folio). Table orders were
+       never meant to land here either: they're merged into the table's
+       Dine In bill and recorded by completePayment. */
+    if (newStatus === 'served') {
+        /* Deduct stock when served — flagged on the order so re-marking it
+           served (or a later table-payment that also deducts) can't draw the
+           same items down twice. */
+        try {
+            applyStockDeduction(o, (o.items || []).map(function(i){ return { name:i.name, qty:i.qty }; }));
+            saveQrOrders(orders);
+            /* Billed before it was served — let its Daily Sales row know
+               the stock is now drawn down, so deleting it restocks. */
+            if (isRoom && o.stockDeducted) {
+                var sales = getData(SALES_KEY);
+                var linked = sales.find(function(s){ return String(s.billNum) === String(o.id); });
+                if (linked && !linked.stockDeducted) { linked.stockDeducted = true; saveData(SALES_KEY, sales); }
+            }
+        } catch (e) { console.error('[Taaza] stock deduction failed for order ' + o.id + ':', e); }
+    }
+
+    try {
+        if (isRoom) { renderRoomOrders(); } else { renderQrOrders(); }
+        showBanner('Order ' + id + ' marked as ' + newStatus + '!');
+    } catch (e) { console.error('[Taaza] order re-render failed:', e); }
     var loc = isRoom ? 'Room ' + o.roomNum : 'Table ' + o.tableNum;
     auditLog('UPDATE', 'QR Order', 'Order ' + id + ' (' + loc + ') status changed to ' + newStatus);
+}
 
-    /* Deduct stock when served — flagged on the order so re-marking it
-       served (or a later table-payment that also deducts) can't draw the
-       same items down twice. */
-    if (newStatus === 'served') {
-        applyStockDeduction(o, (o.items || []).map(function(i){ return { name:i.name, qty:i.qty }; }));
+/* The one place a room order is added to (or refreshed in) the shared
+   Daily Sales ledger — called only when its bill is printed (the
+   per-order "Print & Bill" on the Room Orders tab, or the reservation
+   folio printout, which itemizes every room order of the stay). Never
+   at placement or when marked served, so an order that's been placed
+   but not yet billed never shows in Daily Sales. Find-or-create keyed
+   on the order id, so a reprint can't double-count it. Returns true if
+   the order was found. */
+function _markRoomOrderBilled(id) {
+    var orders = getQrOrders();
+    var o = orders.find(function(x){ return String(x.id) === String(id); });
+    if (!o) return false;
+    var isRoom = o.type === 'room' || (o.roomNum && !o.tableNum);
+    if (!isRoom) return false;
+
+    /* Dated by when the order was placed, not when it happened to be
+       billed, so a room order billed at checkout still lands in the day
+       it was actually ordered. */
+    var orderedAt = o.orderedAt ? new Date(o.orderedAt) : new Date();
+    var sub = typeof o.subtotal !== 'undefined' ? o.subtotal : (o.total || 0);
+    var sales  = getData(SALES_KEY);
+    var target = sales.find(function(s){ return String(s.billNum) === String(o.id); });
+    if (!target) {
+        target = {
+            id:        o.id,
+            type:      'qr-room',
+            date:      orderedAt.toISOString().split('T')[0],
+            time:      orderedAt.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }),
+            billNum:   o.id,
+            createdAt: orderedAt.toISOString()
+        };
+        sales.push(target);
+    }
+    target.tableNum   = null;
+    target.roomNum    = o.roomNum || null;
+    target.guestName  = o.guestName || '';
+    target.note       = o.note || '';
+    target.items      = (o.items || []).map(function(i){
+        return { name:i.name, emoji:i.emoji||'🍽️', qty:i.qty, price:i.price };
+    });
+    target.sub        = sub;
+    target.taxPercent = o.taxPercent || 0;
+    target.taxAmt     = o.taxAmt || 0;
+    target.grand      = o.total || sub;
+    /* Stock is drawn down when the order is served; carry that flag onto
+       the Daily Sales row so a later delete from Daily Sales restocks it
+       and never re-deducts. */
+    target.stockDeducted = o.stockDeducted === true;
+    if (o.stockRestored) target.stockRestored = true;
+    saveData(SALES_KEY, sales);
+
+    if (!o.billed) {
+        o.billed   = true;
+        o.billedAt = new Date().toISOString();
         saveQrOrders(orders);
     }
+    return true;
+}
 
-    /* Record to daily sales once when served */
-    if (newStatus === 'served') {
-        var sales = getData(SALES_KEY);
-        var already = sales.some(function(s){ return s.billNum === o.id; });
-        if (!already) {
-            /* Use the order's own placed-at time, not the moment it happens
-               to get marked served — a room order left in "preparing"
-               overnight and only served/clicked the next day must still
-               land in the day it was actually placed, or that day's Daily
-               Sales permanently under-reports by however much staff forgot
-               to mark served in time. */
-            var orderedAt = o.orderedAt ? new Date(o.orderedAt) : new Date();
-            var timeStr   = orderedAt.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
-            var sub = typeof o.subtotal !== 'undefined' ? o.subtotal : (o.total || 0);
-            sales.push({
-                id:        o.id,
-                type:      isRoom ? 'qr-room' : 'qr-table',
-                date:      orderedAt.toISOString().split('T')[0],
-                time:      timeStr,
-                billNum:   o.id,
-                tableNum:  o.tableNum || null,
-                roomNum:   o.roomNum  || null,
-                guestName: o.guestName || '',
-                note:      o.note || '',
-                items:     (o.items || []).map(function(i){
-                    return { name:i.name, emoji:i.emoji||'🍽️', qty:i.qty, price:i.price };
-                }),
-                sub:        sub,
-                taxPercent: o.taxPercent || 0,
-                taxAmt:     o.taxAmt || 0,
-                grand:      o.total || sub,
-                stockDeducted: o.stockDeducted === true,
-                createdAt: orderedAt.toISOString()
-            });
-            saveData(SALES_KEY, sales);
-        }
-    }
+function _isRoomOrderBilled(o, sales) {
+    if (o.billed) return true;
+    return (sales || getData(SALES_KEY)).some(function(s){ return String(s.billNum) === String(o.id); });
+}
+
+/* "Print & Bill" for a single room order — prints its slip and, at the
+   same moment, books it into Daily Sales. */
+function printRoomOrderBill(id) {
+    if (!_acquirePrintLock()) return;
+    var o = getQrOrders().find(function(x){ return String(x.id) === String(id); });
+    if (!o) { _releasePrintLock(); alert('Order not found.'); return; }
+    _markRoomOrderBilled(o.id);
+    _printReceipt('Order ' + o.id, _buildSimpleOrderReceiptHtml(o), _releasePrintLock);
+    auditLog('UPDATE', 'QR Order', 'Room order ' + o.id + ' (Room ' + o.roomNum + ') bill printed — added to Daily Sales');
+    renderRoomOrders();
+    if (typeof renderDailySales === 'function' && document.getElementById('salesDate')) renderDailySales();
 }
 
 /* Table orders get merged into the table's Dine In bill by item name at
@@ -12953,13 +13156,15 @@ function renderRoomOrders() {
         return;
     }
 
+    var roomSales = getData(SALES_KEY);
     listEl.innerHTML = sorted.map(function(o) {
-        /* "served" (which triggers stock deduction and this order's own
-           Daily Sales line) happens automatically via _markRoomOrdersServed
-           once the room's balance is settled. Staff can also mark an
-           unserved order served by hand at any time — e.g. later, if they
-           forgot right after delivering it. Both go through
-           updateQrOrderStatus, which guards against double stock/sales. */
+        /* "served" (which triggers stock deduction) happens automatically
+           via _markRoomOrdersServed once the room's balance is settled.
+           Staff can also mark an unserved order served by hand at any
+           time — e.g. later, if they forgot right after delivering it.
+           Neither adds to Daily Sales: an order only counts there once its
+           bill is printed ("Print & Bill" below, or the reservation folio). */
+        var isBilled = _isRoomOrderBilled(o, roomSales);
         var serveBtn = (o.status === 'pending' || o.status === 'preparing')
             ? '<button onclick="markRoomOrderServed(\'' + o.id + '\')" style="background:var(--green);color:#fff;border:none;padding:7px 12px;border-radius:6px;cursor:pointer;font-family:inherit;font-size:0.82rem;font-weight:600">&#x2705; Mark as Served</button>'
             : '';
@@ -13004,11 +13209,14 @@ function renderRoomOrders() {
                 '</div>' +
                 '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
                     serveBtn +
-                    '<button onclick="viewOrderBill(\'' + o.id + '\')" style="background:none;border:1.5px solid var(--accent);color:var(--accent);padding:6px 12px;border-radius:6px;cursor:pointer;font-family:inherit;font-size:0.82rem;font-weight:600">&#x1F4C4; View Bill</button>' +
+                    (isBilled
+                        ? '<button onclick="viewOrderBill(\'' + o.id + '\')" style="background:none;border:1.5px solid var(--accent);color:var(--accent);padding:6px 12px;border-radius:6px;cursor:pointer;font-family:inherit;font-size:0.82rem;font-weight:600">&#x1F4C4; View Bill</button>'
+                        : '<button onclick="printRoomOrderBill(\'' + o.id + '\')" style="background:var(--accent);border:1.5px solid var(--accent);color:#fff;padding:6px 12px;border-radius:6px;cursor:pointer;font-family:inherit;font-size:0.82rem;font-weight:600">&#x1F5A8; Print &amp; Bill</button>') +
                     '<button onclick="deleteQrOrder(\'' + o.id + '\')" style="background:none;border:1.5px solid var(--line);color:var(--ink-soft);padding:6px 12px;border-radius:6px;cursor:pointer;font-family:inherit;font-size:0.82rem;font-weight:600">&#x1F5D1; Delete</button>' +
                 '</div>' +
             '</div>' +
-            '<div style="font-size:0.75rem;color:var(--info);margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)">&#x1F6CF;&#xFE0F; Room service order &mdash; deliver to Room ' + o.roomNum + '.</div>' +
+            '<div style="font-size:0.75rem;color:var(--info);margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)">&#x1F6CF;&#xFE0F; Room service order &mdash; deliver to Room ' + o.roomNum + '.' +
+                (isBilled ? '' : ' <strong>Not billed yet</strong> &mdash; won\'t count in Daily Sales until its bill is printed.') + '</div>' +
         '</div>';
     }).join('');
 }
@@ -13476,5 +13684,81 @@ checkAuth();
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase-config.js?v=2"></script>
 <script src="js/supabase-sync.js?v=4"></script>
+<!-- ===== STAFF APP DOWNLOAD (dashboard "Staff App" button) ===== -->
+<div id="appDlModal" onclick="if(event.target===this)closeAppDownload()" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,34,24,.6);align-items:center;justify-content:center;padding:16px">
+  <div style="background:#fff;border-radius:20px;max-width:440px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 24px 60px rgba(0,0,0,.3);font-family:Inter,sans-serif">
+    <div style="background:linear-gradient(150deg,#0f2218,#1e3a2a 65%,#2d5a41);color:#fff;padding:20px 22px;border-radius:20px 20px 0 0;display:flex;align-items:center;gap:14px">
+      <img src="/images/app/icon-192.png" alt="" style="width:52px;height:52px;border-radius:14px">
+      <div style="flex:1"><div style="font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:#e2c27f;font-weight:700">Free · No Play Store</div>
+        <div style="font-family:'Playfair Display',serif;font-size:1.35rem;font-weight:700">Taaza Staff App</div></div>
+      <button onclick="closeAppDownload()" aria-label="Close" style="background:rgba(255,255,255,.12);border:0;color:#fff;width:34px;height:34px;border-radius:10px;font-size:1.1rem;cursor:pointer">&#x2715;</button>
+    </div>
+    <div style="padding:20px 22px">
+      <p style="margin:0 0 14px;color:#4a5568;font-size:.9rem;line-height:1.5">Staff take orders on their phone; everyone else gets a notification instantly. Scan with the phone camera to download:</p>
+      <div style="display:flex;justify-content:center"><div id="appDlQr" style="padding:12px;background:#fff;border:1px solid #e8e2d6;border-radius:14px"></div></div>
+      <div style="display:flex;gap:8px;margin:14px 0 18px">
+        <input id="appDlLink" readonly onclick="this.select()" style="flex:1;min-width:0;padding:10px 12px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:.85rem;font-family:inherit;color:#1e3a2a">
+        <button onclick="copyAppLink()" id="appDlCopyBtn" style="padding:10px 14px;border:0;border-radius:10px;background:#1e3a2a;color:#fff;font-weight:700;cursor:pointer;font-family:inherit">Copy</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px">
+        <a id="appDlWhatsapp" target="_blank" rel="noopener" style="text-align:center;padding:11px;border-radius:10px;background:#25d366;color:#fff;font-weight:700;text-decoration:none;font-size:.88rem">Send on WhatsApp</a>
+        <a id="appDlOpen" target="_blank" rel="noopener" style="text-align:center;padding:11px;border-radius:10px;background:#f7f3ed;color:#1e3a2a;font-weight:700;text-decoration:none;font-size:.88rem;border:1px solid #e8e2d6">Open Staff App</a>
+      </div>
+      <div style="background:#f7f3ed;border-radius:14px;padding:14px 16px;font-size:.85rem;color:#1e3a2a;line-height:1.6">
+        <b>&#x1F916; Android (Chrome):</b> open the link &rarr; tap <b>&#x22EE;</b> &rarr; <b>Install app</b>.<br>
+        <b>&#x1F34E; iPhone (Safari):</b> open the link &rarr; tap <b>Share</b> &rarr; <b>Add to Home Screen</b>.<br>
+        Then log in with the staff password and go to <b>Me &rarr; Turn on order alerts</b>.
+      </div>
+      <div id="appDlInstallAdmin" style="display:none;margin-top:14px">
+        <button onclick="installAdminApp()" style="width:100%;padding:12px;border:1.5px solid #c5a059;border-radius:10px;background:#fff;color:#1e3a2a;font-weight:700;cursor:pointer;font-family:inherit">&#x2B07;&#xFE0F; Also install this Admin panel as an app on this device</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+/* Dashboard "Staff App" panel: QR code + link to /staff for staff phones. */
+var _adminInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', function(e) {
+    e.preventDefault(); _adminInstallPrompt = e;
+    var el = document.getElementById('appDlInstallAdmin'); if (el) el.style.display = 'block';
+});
+function _staffAppUrl() { return location.origin + '/staff'; }
+function openAppDownload() {
+    var url = _staffAppUrl();
+    document.getElementById('appDlLink').value = url;
+    document.getElementById('appDlOpen').href = url;
+    document.getElementById('appDlWhatsapp').href = 'https://wa.me/?text=' + encodeURIComponent('Taaza Staff App - open on your phone and install: ' + url);
+    var qr = document.getElementById('appDlQr');
+    qr.innerHTML = '';
+    if (window.QRCode) { try { new QRCode(qr, { text: url, width: 190, height: 190, colorDark: '#0f2218', colorLight: '#ffffff' }); } catch (e) {} }
+    if (!qr.innerHTML) qr.innerHTML = '<div style="width:190px;padding:20px 0;text-align:center;color:#718096;font-size:.85rem">QR unavailable &mdash; use the link below.</div>';
+    document.getElementById('appDlInstallAdmin').style.display = _adminInstallPrompt ? 'block' : 'none';
+    document.getElementById('appDlModal').style.display = 'flex';
+}
+function closeAppDownload() { document.getElementById('appDlModal').style.display = 'none'; }
+function copyAppLink() {
+    var url = _staffAppUrl(), btn = document.getElementById('appDlCopyBtn');
+    function done() { btn.textContent = 'Copied!'; setTimeout(function() { btn.textContent = 'Copy'; }, 1800); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function() { var i = document.getElementById('appDlLink'); i.select(); document.execCommand('copy'); done(); });
+    else { var i = document.getElementById('appDlLink'); i.select(); document.execCommand('copy'); done(); }
+}
+function installAdminApp() {
+    if (!_adminInstallPrompt) return;
+    _adminInstallPrompt.prompt();
+    _adminInstallPrompt.userChoice.finally(function() {
+        _adminInstallPrompt = null;
+        document.getElementById('appDlInstallAdmin').style.display = 'none';
+    });
+}
+</script>
+<script>
+/* Staff app: register the service worker so the panel can be installed
+   to the home screen and still opens when the signal drops. */
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function() {
+        navigator.serviceWorker.register('/staff-sw.js', { scope: '/admin' }).catch(function() {});
+    });
+}
+</script>
 </body>
 </html>
