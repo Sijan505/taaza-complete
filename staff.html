@@ -165,6 +165,28 @@ input,textarea{font-family:inherit;font-size:16px}
 .o-f{display:flex;justify-content:space-between;font-size:.8rem;color:var(--ink-3)}
 .o-f b{color:var(--ink);font-size:.95rem}
 
+/* ---------- Bills ---------- */
+.datebar{display:flex;gap:8px;align-items:center;margin-top:14px}
+.datebar input{flex:1;padding:11px 14px;border-radius:14px;border:0;background:#fff;color:var(--ink);outline:none;box-shadow:0 6px 16px rgba(0,0,0,.12)}
+.datebar button{padding:11px 14px;border-radius:14px;background:rgba(255,255,255,.12);color:#fff;font-weight:700;font-size:.85rem}
+.bill-c{background:var(--card);border-radius:var(--r-md);padding:14px;margin-bottom:10px;box-shadow:var(--shadow);border-left:5px solid var(--forest-600)}
+.bill-c.refunded{opacity:.6;border-left-color:var(--ink-3)}
+.bill-edit{margin-top:10px;width:100%;padding:11px;border-radius:12px;font-weight:800;font-size:.88rem;background:var(--gold-soft);color:var(--forest-700);border:1.5px solid rgba(197,160,89,.45)}
+.eb-meta{font-size:.82rem;color:var(--ink-2);margin:-6px 4px 12px}
+.eb-search{width:100%;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:#fff;outline:none}
+.eb-search:focus{border-color:var(--gold)}
+.eb-hits{margin:6px 0 4px}
+.eb-hit{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;background:#fff;border-radius:12px;margin-bottom:6px;border:1.5px dashed rgba(30,58,42,.18)}
+.eb-hit .nm{flex:1;font-weight:600;font-size:.9rem}
+.eb-hit .pr{font-size:.82rem;color:var(--forest-600);font-weight:700}
+.eb-x{width:34px;height:34px;flex:none;border-radius:10px;color:var(--red);border:1.5px solid rgba(194,65,45,.3);font-weight:800}
+.eb-row{display:flex;justify-content:space-between;align-items:center;margin:0 4px 8px;font-size:.92rem;color:var(--ink-2)}
+.eb-row input{width:110px;padding:9px 12px;border-radius:12px;border:1.5px solid var(--line);background:#fff;text-align:right;outline:none}
+.eb-row input:focus{border-color:var(--gold)}
+.eb-btns{display:flex;gap:10px}
+.eb-btns .btn-gold{flex:1}
+.eb-cancel{padding:16px 18px;border-radius:14px;font-weight:700;background:#fff;color:var(--ink-2);border:1.5px solid var(--line)}
+
 /* ---------- Me ---------- */
 .card{background:var(--card);border-radius:var(--r-lg);padding:18px;box-shadow:var(--shadow);margin-bottom:14px}
 .card h4{margin:0 0 6px;font-size:1rem}
@@ -219,6 +241,7 @@ input,textarea{font-family:inherit;font-size:16px}
 <nav class="nav hidden" id="nav">
   <button data-go="tables" onclick="go('tables')"><i>🍽️</i>Tables</button>
   <button data-go="live" onclick="go('live')"><i>🔔</i>Live<span class="badge hidden" id="liveBadge">0</span></button>
+  <button data-go="bills" onclick="go('bills')"><i>🧾</i>Bills</button>
   <button data-go="me" onclick="go('me')"><i>👤</i>Me</button>
 </nav>
 
@@ -253,6 +276,10 @@ var cartNote = '';
 var activeCat = null;
 var searchQ = '';
 var sending = false;
+var bills = [];                 /* dine-in taaza_daily_sales rows for billsDate */
+var billsDate = null;           /* YYYY-MM-DD (local), set on first open */
+var billsLoading = false;
+var edit = null;                /* open Edit Bill: {id, rec, items, orig, discount, q, saving} */
 
 /* ---------------- helpers ---------------- */
 function $(id) { return document.getElementById(id); }
@@ -361,6 +388,11 @@ function connect() {
         if (p.eventType === 'DELETE') { orders = orders.filter(function (o) { return o.id !== p.old.id; }); rerender(); return; }
         upsertOrder(p.new.data); checkNewOrders(); rerender();
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'taaza_daily_sales' }, function (p) {
+        if (p.eventType === 'DELETE') { bills = bills.filter(function (b) { return String(b.id) !== String(p.old.id); }); }
+        else upsertBill(p.new.id, p.new.data);
+        if (route === 'bills') renderBillsList();
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'taaza_sync' }, function (p) {
         if (!p.new) return;
         if (p.new.key === 'taaza_menu_items') setMenu(p.new.data);
@@ -392,6 +424,7 @@ function refreshAll() {
     (r.data || []).forEach(function (row) { upsertOrder(row.data); });
     checkNewOrders(); rerender();
   });
+  if (route === 'bills') loadBills();
 }
 function cacheTables() { try { localStorage.setItem('taaza_table_orders', JSON.stringify(tables)); } catch (e) {} }
 function setMenu(list) {
@@ -438,12 +471,15 @@ function go(r) {
 function rerender() {
   if (route === 'tables' || route === 'live') render();
   else if (route === 'order') renderOrderHeader();
+  else if (route === 'bills') renderBillsList();   /* never closes an open Edit Bill sheet */
 }
 function render() {
   $('sheetHost').innerHTML = '';
+  edit = null;
   if (route === 'tables') renderTables();
   else if (route === 'order') renderOrder();
   else if (route === 'live') renderLive();
+  else if (route === 'bills') renderBills();
   else if (route === 'me') renderMe();
   renderCartBar();
 }
@@ -751,6 +787,246 @@ function renderLive() {
   $('view').innerHTML = html;
 }
 
+/* ---------------- BILLS (dine-in) + EDIT BILL ----------------
+   Same records and same rules as admin.html's Dine-In Billing History
+   "Edit Bill" (openEditBillModal / saveEditBillChanges): the bill is the
+   row in taaza_daily_sales, items/discount are edited in place, a %
+   service charge is recomputed (a flat one carries over), and stock is
+   adjusted by the per-item quantity change. Admin's open pages pick the
+   change up through their realtime listener on taaza_daily_sales. */
+function localDate(d) {
+  d = d || new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function upsertBill(id, rec) {
+  var match = rec && rec.type === 'table' && rec.date === billsDate;
+  var i = bills.findIndex(function (b) { return String(b.id) === String(id); });
+  if (!match) { if (i >= 0) bills.splice(i, 1); return; }
+  var row = Object.assign({}, rec, { id: rec.id != null ? rec.id : id });
+  if (i >= 0) bills[i] = row; else bills.push(row);
+}
+function loadBills() {
+  if (!sbc || !billsDate) return;
+  var want = billsDate;
+  billsLoading = true; if (route === 'bills') renderBillsList();
+  sbc.from('taaza_daily_sales').select('id,data').eq('data->>type', 'table').eq('data->>date', want).then(function (r) {
+    if (want !== billsDate) return;
+    billsLoading = false;
+    if (r.error) { console.error(r.error); toast('⚠️ Could not load bills. Check the connection.', 'alert', 3500); }
+    else { bills = []; (r.data || []).forEach(function (row) { upsertBill(row.id, row.data); }); }
+    if (route === 'bills') renderBillsList();
+  });
+}
+function setBillsDate(v) { billsDate = v || localDate(); bills = []; renderBills(); }
+function shiftBillsDate(days) {
+  var p = billsDate.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] + days);
+  setBillsDate(localDate(d));
+}
+
+function renderBills() {
+  if (!billsDate) billsDate = localDate();
+  var isTodaySel = billsDate === localDate();
+  $('topbar').innerHTML = topbar('Dine in', isTodaySel ? "Today's bills" : 'Bills', {
+    extra: '<div class="datebar"><button onclick="shiftBillsDate(-1)" aria-label="Previous day">‹</button>' +
+           '<input type="date" value="' + esc(billsDate) + '" max="' + localDate() + '" onchange="setBillsDate(this.value)">' +
+           '<button onclick="shiftBillsDate(1)" aria-label="Next day"' + (isTodaySel ? ' disabled style="opacity:.4"' : '') + '>›</button></div>'
+  });
+  $('view').innerHTML = '<div id="billsList"></div>';
+  renderBillsList();
+  loadBills();
+}
+function renderBillsList() {
+  var el = $('billsList'); if (!el) return;
+  if (billsLoading && !bills.length) { el.innerHTML = '<div class="empty"><span class="spin"></span></div>'; return; }
+  var list = bills.slice().sort(function (a, b) { return new Date(b.createdAt || 0) - new Date(a.createdAt || 0); });
+  if (!list.length) { el.innerHTML = '<div class="empty">No dine-in bills on this day.</div>'; return; }
+  var paid = list.filter(function (b) { return (b.paymentStatus || 'Paid') !== 'Refunded'; });
+  var html = '<div class="stats" style="grid-template-columns:1fr 1fr">' +
+    '<div class="stat"><b>' + list.length + '</b><span>Bills</span></div>' +
+    '<div class="stat"><b>' + rs(paid.reduce(function (s, b) { return s + (Number(b.grand) || 0); }, 0)) + '</b><span>Total</span></div></div>';
+  html += list.map(function (b) {
+    var status = b.paymentStatus || 'Paid', refunded = status === 'Refunded';
+    return '<div class="bill-c' + (refunded ? ' refunded' : '') + '">' +
+      '<div class="o-h"><b>🍽️ Table ' + esc(b.tableNum != null ? b.tableNum : '—') + '</b><span class="pill">' + esc(status) + '</span>' +
+        '<time>' + esc(b.time || '') + '</time></div>' +
+      '<div class="o-items">' + (b.items || []).map(function (i) { return i.qty + '× ' + esc(i.name); }).join(' · ') + '</div>' +
+      '<div class="o-f"><span>#' + esc(b.billNum || b.orderNum || b.id) + (b.paymentMethod ? ' · ' + esc(b.paymentMethod) : '') +
+        (b.editedBy ? ' · edited by ' + esc(b.editedBy) : '') + '</span><b>' + rs(b.grand) + '</b></div>' +
+      (refunded ? '' : '<button class="bill-edit" onclick="openEditBill(decodeURIComponent(\'' + enc(String(b.id)) + '\'))">✏️ Edit Bill</button>') +
+    '</div>';
+  }).join('');
+  el.innerHTML = html;
+}
+
+function openEditBill(id) {
+  var b = bills.find(function (x) { return String(x.id) === String(id); });
+  if (!b) { toast('Bill not found.', 'alert'); return; }
+  if (b.paymentStatus === 'Refunded') { toast('This bill has been refunded and can no longer be edited.', 'alert', 3500); return; }
+  edit = {
+    id: b.id, rec: b,
+    items: (b.items || []).map(function (i) { return Object.assign({}, i); }),
+    orig:  (b.items || []).map(function (i) { return Object.assign({}, i); }),
+    discount: Number(b.discount) || 0, q: '', saving: false
+  };
+  renderEditSheet();
+}
+function closeEditBill() {
+  if (edit && edit.saving) return;
+  edit = null; closeSheet();
+}
+/* Identical to saveEditBillChanges() in admin.html. */
+function editTotals(rec) {
+  var sub = edit.items.reduce(function (t, i) { return t + i.price * i.qty; }, 0);
+  var discount = Math.min(sub, Number(edit.discount) || 0);
+  var taxable = sub - discount;
+  var taxAmt = Number(rec.taxPercent) > 0 ? Math.round(taxable * (Number(rec.taxPercent) / 100)) : (Number(rec.taxAmt) || 0);
+  return { sub: sub, discount: discount, taxAmt: taxAmt, grand: taxable + taxAmt };
+}
+function renderEditSheet() {
+  if (!edit) return;
+  var r = edit.rec;
+  var lines = edit.items.length ? edit.items.map(function (it, idx) {
+    return '<div class="line"><span class="nm">' + esc(it.emoji || '🍽️') + ' ' + esc(it.name) + '</span>' +
+      '<div class="step"><button onclick="ebQty(' + idx + ',-1)">−</button><b>' + it.qty + '</b><button onclick="ebQty(' + idx + ',1)">+</button></div>' +
+      '<span class="pr">' + rs(it.price * it.qty) + '</span>' +
+      '<button class="eb-x" onclick="ebRemove(' + idx + ')" aria-label="Remove ' + esc(it.name) + '">✕</button></div>';
+  }).join('') : '<div class="empty" style="padding:16px">No items on this bill — add some above.</div>';
+  $('sheetHost').innerHTML = '<div class="scrim" onclick="closeEditBill()"></div><div class="sheet" id="sheet"><div class="grab"></div>' +
+    '<h3>🧾 Edit Bill — ' + esc(r.billNum || r.orderNum || r.id) + '</h3>' +
+    '<div class="eb-meta">Table ' + esc(r.tableNum != null ? r.tableNum : '—') + (r.guestName ? ' · ' + esc(r.guestName) : '') +
+      (r.time ? ' · ' + esc(r.time) : '') + '</div>' +
+    '<div class="list">' +
+      '<input id="ebq" class="eb-search" type="search" placeholder="🔍 Add item — type a name…" value="' + esc(edit.q) + '" oninput="ebSearch(this.value)" autocomplete="off">' +
+      '<div class="eb-hits" id="ebHits"></div>' +
+      lines +
+    '</div>' +
+    '<div id="ebTot"></div>' +
+    '<div class="eb-btns"><button class="btn-gold" onclick="saveEditBill()"' + (edit.saving ? ' disabled' : '') + '>' +
+      (edit.saving ? '<span class="spin"></span> Saving…' : '✅ Save changes') + '</button>' +
+      '<button class="eb-cancel" onclick="closeEditBill()">Cancel</button></div></div>';
+  renderEditHits();
+  renderEditTotals();
+}
+function renderEditTotals() {
+  var el = $('ebTot'); if (!el || !edit) return;
+  var t = editTotals(edit.rec), pct = Number(edit.rec.taxPercent) || 0;
+  var focused = document.activeElement && document.activeElement.id === 'ebDisc';
+  if (focused) {   /* typing in the discount box: refresh numbers only, keep the input */
+    $('ebSub').textContent = rs(t.sub);
+    if ($('ebTax')) $('ebTax').textContent = rs(t.taxAmt);
+    $('ebGrand').textContent = rs(t.grand);
+    return;
+  }
+  el.innerHTML =
+    '<div class="eb-row" style="margin-top:6px"><span>Subtotal</span><b id="ebSub">' + rs(t.sub) + '</b></div>' +
+    '<div class="eb-row"><span>Discount (Rs.)</span><input id="ebDisc" type="number" inputmode="numeric" min="0" value="' + (edit.discount || 0) + '" oninput="ebDiscount(this.value)"></div>' +
+    (t.taxAmt ? '<div class="eb-row"><span>Service charge' + (pct > 0 ? ' (' + pct + '%)' : '') + '</span><b id="ebTax">' + rs(t.taxAmt) + '</b></div>' : '') +
+    '<div class="tot"><span style="color:var(--ink-2);font-weight:600">New total · ' + itemCount(edit.items) + ' items</span><b id="ebGrand">' + rs(t.grand) + '</b></div>';
+}
+function renderEditHits() {
+  var el = $('ebHits'); if (!el || !edit) return;
+  var q = edit.q.trim().toLowerCase();
+  if (!q) { el.innerHTML = ''; return; }
+  var hits = availableMenu().filter(function (m) { return m.name.toLowerCase().indexOf(q) !== -1; }).slice(0, 6);
+  el.innerHTML = hits.length ? hits.map(function (m) {
+    return '<button class="eb-hit" onclick="ebAdd(decodeURIComponent(\'' + enc(m.name) + '\'))"><span>' + esc(m.emoji || '🍽️') + '</span>' +
+      '<span class="nm">' + esc(m.name) + '</span><span class="pr">' + rs(m.price) + '</span><span class="add" style="padding:6px 12px">Add</span></button>';
+  }).join('') : '<div class="empty" style="padding:10px">No items match “' + esc(edit.q) + '”.</div>';
+}
+function ebSearch(v) { edit.q = v; renderEditHits(); }
+function ebAdd(name) {
+  var m = availableMenu().find(function (x) { return x.name === name; });
+  if (!m || !edit) return;
+  var ex = edit.items.find(function (i) { return i.name === name; });
+  if (ex) ex.qty++; else edit.items.push({ name: m.name, price: Number(m.price), emoji: m.emoji || '🍽️', qty: 1, note: '' });
+  edit.q = ''; vibrate(12); renderEditSheet();
+}
+function ebQty(idx, d) {
+  var it = edit.items[idx]; if (!it) return;
+  it.qty += d;
+  if (it.qty <= 0) edit.items.splice(idx, 1);
+  vibrate(12); renderEditSheet();
+}
+function ebRemove(idx) { edit.items.splice(idx, 1); vibrate(12); renderEditSheet(); }
+function ebDiscount(v) { edit.discount = Math.max(0, parseInt(v || '0', 10) || 0); renderEditTotals(); }
+
+/* Same two-way reconcile as admin.html's _syncStockDelta /
+   _applyStockChange / _matchStockRow, applied to the taaza_stock list. */
+function normName(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+function applyStockDelta(stock, oldItems, newItems) {
+  var oldQ = {}, newQ = {}, names = {}, changed = false;
+  (oldItems || []).forEach(function (i) { var k = normName(i.name); oldQ[k] = (oldQ[k] || 0) + (i.qty || 0); names[k] = i.name; });
+  (newItems || []).forEach(function (i) { var k = normName(i.name); newQ[k] = (newQ[k] || 0) + (i.qty || 0); names[k] = i.name; });
+  Object.keys(names).forEach(function (k) {
+    var delta = (newQ[k] || 0) - (oldQ[k] || 0);
+    if (!delta || !k) return;
+    var row = stock.find(function (x) { return x.menuItemName && normName(x.menuItemName) === k; }) ||
+              stock.find(function (x) { return normName(x.name) === k; });
+    if (!row) return;
+    row.currentQty = Math.max(0, (row.currentQty || 0) - delta);
+    row.updatedAt = new Date().toISOString();
+    changed = true;
+  });
+  return changed;
+}
+
+function withTimeout(p, ms) {
+  return Promise.race([p, new Promise(function (_, no) { setTimeout(function () { no(new Error('timeout')); }, ms); })]);
+}
+function saveEditBill() {
+  if (!edit || edit.saving) return;
+  if (!edit.items.length) { toast('A bill must have at least one item — delete it from the admin panel if it should be voided.', 'alert', 4500); return; }
+  if (!sbc || !navigator.onLine) { toast('⚠️ You are offline. Connect to save bill changes.', 'alert', 4000); return; }
+  edit.saving = true; renderEditSheet();
+  var e = edit;
+
+  /* Build on the latest copy of the bill and of stock, never the copy
+     loaded when the sheet opened. */
+  withTimeout(Promise.all([
+    sbc.from('taaza_daily_sales').select('data').eq('id', String(e.id)).maybeSingle(),
+    sbc.from('taaza_sync').select('data').eq('key', 'taaza_stock').maybeSingle()
+  ]), 8000).then(function (res) {
+    if (res[0].error) throw res[0].error;
+    if (res[1].error) throw res[1].error;
+    var target = res[0].data && res[0].data.data;
+    if (!target) {
+      edit = null; closeSheet();
+      toast('This bill no longer exists — it may have been deleted elsewhere. Your changes were not saved.', 'alert', 5000);
+      return;
+    }
+    if (target.paymentStatus === 'Refunded') {
+      edit = null; closeSheet();
+      toast('This bill was refunded meanwhile and can no longer be edited.', 'alert', 5000);
+      return;
+    }
+    var t = editTotals(target);
+    target.items    = e.items.map(function (i) { return { name: i.name, emoji: i.emoji || '🍽️', qty: i.qty, price: i.price, note: i.note || '' }; });
+    target.sub      = t.sub;
+    target.discount = t.discount;
+    target.taxAmt   = t.taxAmt;
+    target.grand    = t.grand;
+    target.editedAt = new Date().toISOString();
+    target.editedBy = me.name;
+    target.stockDeducted = true;
+    delete target.stockRestored;
+
+    var stock = res[1].data && Array.isArray(res[1].data.data) ? res[1].data.data : null;
+    var stockStep = stock && applyStockDelta(stock, e.orig, e.items)
+      ? dbSave('taaza_sync', 'taaza_stock', stock) : Promise.resolve();
+    return stockStep.then(function () { return dbSave('taaza_daily_sales', String(e.id), target); }).then(function () {
+      upsertBill(e.id, target);
+      edit = null; closeSheet();
+      renderBillsList();
+      vibrate([30, 60, 30]);
+      toast('✅ Bill updated — new total <b>' + rs(t.grand) + '</b>', '', 3500);
+    });
+  }).catch(function (err) {
+    console.error(err);
+    if (edit === e) { e.saving = false; renderEditSheet(); }
+    toast('⚠️ Could not save. Check the connection and try again.', 'alert', 4000);
+  });
+}
+
 /* ---------------- ME / ALERTS ---------------- */
 function isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent); }
 function isStandalone() { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
@@ -853,7 +1129,7 @@ function startApp() {
   $('nav').classList.remove('hidden');
   loadCache();
   var h = (location.hash || '').slice(1);
-  go(h === 'live' || h === 'me' ? h : (me.type === 'manager' ? 'live' : 'tables'));
+  go(h === 'live' || h === 'me' || h === 'bills' ? h : (me.type === 'manager' ? 'live' : 'tables'));
   connect();
   refreshSubscription();
 }
