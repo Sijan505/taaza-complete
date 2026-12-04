@@ -460,7 +460,7 @@
       'taaza_guests', 'taaza_staff', 'taaza_attendance',
       'taaza_loyalty', 'taaza_reviews',
       'taaza_ledger_accounts', 'taaza_ledger_transactions',
-      'taaza_stock', 'taaza_expenses'
+      'taaza_stock', 'taaza_expenses', 'taaza_outside_orders'
     ];
 
     // Keys stored one row per item (id-keyed tables). taaza_daily_sales lives
@@ -468,29 +468,7 @@
     // billing, counter sales, swim tickets, delivery — can all append to it
     // around the same moment; a whole-array overwrite would let one
     // station's write silently clobber another's.
-    //
-    // taaza_outside_orders (counter sales) is here too: the web admin and
-    // the staff app both create and edit them, one row per order
-    // (id = billNum) in its own table — see supabase-outside-orders.sql.
-    var COLLECTION_KEYS = ['taaza_reservations', 'taaza_orders', 'taaza_daily_sales', 'taaza_outside_orders'];
-
-    // Outside orders written before the move to their own table carry
-    // billNum but no id; billNum is their id.
-    function _rowId(key, item) {
-      if (!item) return null;
-      if (item.id != null) return item.id;
-      return key === 'taaza_outside_orders' && item.billNum ? item.billNum : null;
-    }
-
-    // Per-row version of the RESYNC_GUARD_MS check (see applyLocal), used
-    // for taaza_outside_orders so an order the staff app saves seconds
-    // after this device saved a DIFFERENT order still shows up live,
-    // instead of the whole key being muted for 8s. Only an incoming copy
-    // of a row this device itself just wrote is held back.
-    var ROW_GUARDED_KEYS = { taaza_outside_orders: true };
-    var _lastRowWriteAt = {};
-    function _markRowWrite(key, id) { _lastRowWriteAt[key + '|' + id] = Date.now(); }
-    function _rowRecentlyWritten(key, id) { return Date.now() - (_lastRowWriteAt[key + '|' + id] || 0) < 8000; }
+    var COLLECTION_KEYS = ['taaza_reservations', 'taaza_orders', 'taaza_daily_sales'];
 
     // Render functions for each key
     var KEY_RENDER = {
@@ -606,12 +584,6 @@
     function applyLocal(key, value) {
       if (_hydrationBlocked) return;
       if (Date.now() - (_lastLocalWriteAt[key] || 0) < RESYNC_GUARD_MS) return;
-      applyLocalRows(key, value);
-    }
-    // Same write without the whole-key guard — for row-guarded keys,
-    // whose callers already held back just the rows written here.
-    function applyLocalRows(key, value) {
-      if (_hydrationBlocked) return;
       _syncInProgress = true;
       try {
         _origSetItem.call(localStorage, key, value);
@@ -801,33 +773,22 @@
       if (!Array.isArray(data)) return;
       var prev = null;
       try { prev = prevRaw ? JSON.parse(prevRaw) : null; } catch (e) { prev = null; }
-      function put(id, item) {
-        if (item.id == null) item = Object.assign({}, item, { id: id });
-        if (ROW_GUARDED_KEYS[key]) _markRowWrite(key, String(id));
-        safeSet(key, String(id), item);
-      }
-      function del(id) {
-        if (ROW_GUARDED_KEYS[key]) _markRowWrite(key, String(id));
-        safeDelete(key, String(id));
-      }
       if (!Array.isArray(prev)) {
-        data.forEach(function (item) { var id = _rowId(key, item); if (id) put(id, item); });
+        data.forEach(function (item) { if (item.id) safeSet(key, item.id, item); });
         return;
       }
       var prevMap = {};
-      prev.forEach(function (item) { var id = _rowId(key, item); if (id) prevMap[id] = JSON.stringify(item); });
+      prev.forEach(function (item) { if (item && item.id) prevMap[item.id] = JSON.stringify(item); });
       var newIds = {};
       data.forEach(function (item) {
-        var id = _rowId(key, item);
-        if (!id) return;
-        newIds[id] = true;
-        if (prevMap[id] === JSON.stringify(item)) return;
-        if (key === 'taaza_reservations' && prevMap[id]) { saveReservationChanges(item, JSON.parse(prevMap[id])); return; }
-        put(id, item);
+        if (!item || !item.id) return;
+        newIds[item.id] = true;
+        if (prevMap[item.id] === JSON.stringify(item)) return;
+        if (key === 'taaza_reservations' && prevMap[item.id]) { saveReservationChanges(item, JSON.parse(prevMap[item.id])); return; }
+        safeSet(key, item.id, item);
       });
       prev.forEach(function (item) {
-        var id = _rowId(key, item);
-        if (id && !newIds[id]) del(id);
+        if (item && item.id && !newIds[item.id]) safeDelete(key, item.id);
       });
     }
 
@@ -961,11 +922,10 @@
       try { arr = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { arr = []; }
       if (!Array.isArray(arr)) arr = [];
       var idx = {};
-      arr.forEach(function (o, i) { var id = _rowId(key, o); if (id != null) idx[String(id)] = i; });
+      arr.forEach(function (o, i) { if (o && o.id != null) idx[String(o.id)] = i; });
       items.forEach(function (item) {
         if (!item || item.id == null) return;
         var k = String(item.id);
-        if (ROW_GUARDED_KEYS[key] && _rowRecentlyWritten(key, k)) return;
         if (opts.preserveScreenshot && idx[k] != null && arr[idx[k]] && arr[idx[k]].paymentScreenshot) {
           item.paymentScreenshot  = arr[idx[k]].paymentScreenshot;
           item.screenshotFileName = arr[idx[k]].screenshotFileName;
@@ -976,8 +936,7 @@
       if (opts.sortByCreatedAtDesc) {
         arr.sort(function (a, b) { return new Date(b.createdAt || 0) - new Date(a.createdAt || 0); });
       }
-      if (ROW_GUARDED_KEYS[key]) applyLocalRows(key, JSON.stringify(arr));
-      else applyLocal(key, JSON.stringify(arr));
+      applyLocal(key, JSON.stringify(arr));
     }
 
     // Apply ONE realtime row change into localStorage[key] without
@@ -994,9 +953,7 @@
           var arr;
           try { arr = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { fullRefetch(); return; }
           if (!Array.isArray(arr)) { fullRefetch(); return; }
-          var kept = arr.filter(function (x) { return String(_rowId(key, x)) !== String(delId); });
-          if (ROW_GUARDED_KEYS[key]) applyLocalRows(key, JSON.stringify(kept));
-          else applyLocal(key, JSON.stringify(kept));
+          applyLocal(key, JSON.stringify(arr.filter(function (x) { return String(x.id) !== String(delId); })));
           return;
         }
         var row = payload.new || {};
@@ -1057,9 +1014,8 @@
       // history never changes — catch up only on rows changed since we
       // last saw them, never the whole log.
       refreshCollectionSince('taaza_daily_sales', { sortByCreatedAtDesc: true });
-      refreshCollectionSince('taaza_outside_orders');
       refreshTableOrders();
-      db.from('taaza_sync').select('key,data').in('key', ADMIN_SYNC_KEYS).then(function (res) {
+      db.from('taaza_sync').select('key,data').then(function (res) {
         if (res.error) { console.error('[Taaza] taaza_sync resync error:', res.error); return; }
         (res.data || []).forEach(function (row) {
           if (ADMIN_SYNC_KEYS.indexOf(row.key) === -1) return;
@@ -1081,7 +1037,7 @@
     // timer (the bug that was burning the whole Supabase egress quota).
     var _chanStatus = {};
     var _CORE_CHANNELS = ['taaza_sync', 'taaza_orders', 'taaza_qr_orders',
-      'taaza_reservations', 'taaza_daily_sales', 'taaza_tables', 'taaza_outside_orders'];
+      'taaza_reservations', 'taaza_daily_sales', 'taaza_tables'];
     function _realtimeHealthy() {
       return _CORE_CHANNELS.every(function (c) { return _chanStatus[c] === 'SUBSCRIBED'; });
     }
@@ -1116,7 +1072,7 @@
     // that already exists in the database is never overwritten, so
     // restoring an older backup can't undo newer edits — it only fills in
     // what's missing. Resolves to { counts }, rejects on the first error.
-    var RESTORE_COLLECTIONS = ['taaza_daily_sales', 'taaza_reservations', 'taaza_orders', 'taaza_qr_orders', 'taaza_outside_orders'];
+    var RESTORE_COLLECTIONS = ['taaza_daily_sales', 'taaza_reservations', 'taaza_orders', 'taaza_qr_orders'];
     function _insertMissingRows(table, rows) {
       var CHUNK = 200, i = 0;
       function next() {
@@ -1160,9 +1116,8 @@
       });
       RESTORE_COLLECTIONS.forEach(function (table) {
         var arr = Array.isArray(data[table]) ? data[table] : [];
-        var rows = arr.filter(function (x) { return _rowId(table, x) != null; }).map(function (x) {
-          var id = String(_rowId(table, x));
-          return { id: id, data: stripScreenshot(Object.assign({}, x, { id: x.id != null ? x.id : id })), updated_at: now };
+        var rows = arr.filter(function (x) { return x && x.id != null; }).map(function (x) {
+          return { id: String(x.id), data: stripScreenshot(x), updated_at: now };
         });
         counts[table] = rows.length;
         chain = chain.then(function () { return _insertMissingRows(table, rows); });
@@ -1282,9 +1237,7 @@
       // -- Admin sync keys (menu, staff, guests, etc.) --
       var SYNC_KEYS = ADMIN_SYNC_KEYS;
       function syncKeyDefault() { return []; }
-      // Only the keys this page uses — the table also still holds the old
-      // ~270 KB taaza_outside_orders array (kept as a backup only).
-      db.from('taaza_sync').select('key,data').in('key', SYNC_KEYS).then(function (res) {
+      db.from('taaza_sync').select('key,data').then(function (res) {
         if (res.error) { console.error('[Taaza] taaza_sync fetch error:', res.error); return; }
         (res.data || []).forEach(function (row) {
           if (SYNC_KEYS.indexOf(row.key) === -1) return;
@@ -1346,17 +1299,6 @@
               { sortByCreatedAtDesc: true });
           })
         .subscribe(_onChannelStatus('taaza_daily_sales'));
-
-      // -- Outside / counter orders (one row per order, id = billNum;
-      //    shared with the staff app — see supabase-outside-orders.sql) --
-      refreshCollection('taaza_outside_orders');
-      db.channel('taaza_outside_orders_changes')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'taaza_outside_orders' },
-          function (payload) {
-            applyRowChange('taaza_outside_orders', payload,
-              function () { refreshCollection('taaza_outside_orders'); }, {});
-          })
-        .subscribe(_onChannelStatus('taaza_outside_orders'));
 
       // One-time migration: older builds stored the whole sales log as a
       // single taaza_sync/taaza_daily_sales blob, which let concurrent

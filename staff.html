@@ -327,7 +327,7 @@ var resLoaded = false;
 var bk = null;                  /* booking form state (route 'booking') */
 var stay = null;                /* open booking detail: {id, ex, busy, loading} */
 var billsKind = 'dine';         /* Bills tab: 'dine' | 'counter' */
-var counterOrders = [];         /* taaza_outside_orders rows for billsDate */
+var counterOrders = [];         /* counter orders (taaza_sync 'taaza_outside_orders') for billsDate */
 var counterLoading = false;
 var counterForm = { guestName: '', note: '', discount: 0 };   /* new counter sale sheet */
 
@@ -448,14 +448,14 @@ function connect() {
         else upsertBill(p.new.id, p.new.data);
         if (route === 'bills') renderBillsList();
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'taaza_outside_orders' }, function (p) {
-        if (p.eventType === 'DELETE') counterOrders = counterOrders.filter(function (o) { return String(o.id) !== String(p.old.id); });
-        else upsertCounter(p.new.id, p.new.data);
-        if (route === 'bills') renderBillsList();
-      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'taaza_sync' }, function (p) {
         if (!p.new) return;
         if (p.new.key === 'taaza_menu_items') setMenu(p.new.data);
+        if (p.new.key === OUT_KEY && billsDate) {
+          /* a very large row can arrive without its data — re-read it then */
+          if (Array.isArray(p.new.data)) { setCounterAll(p.new.data); if (route === 'bills' && billsKind === 'counter') renderBillsList(); }
+          else if (route === 'bills' && billsKind === 'counter') loadCounter();
+        }
         if (p.new.key === 'taaza_dinein_settings') settings = Object.assign({ taxPercent: 0 }, p.new.data || {});
       })
       .subscribe();
@@ -1247,52 +1247,74 @@ function saveEditBill() {
 /* =================================================================
    COUNTER SALES (outside / walk-in orders)
    Same records and same rules as admin.html's Outside / Counter Order
-   tab: one row per order in taaza_outside_orders (id = billNum, see
-   supabase-outside-orders.sql). Stock is drawn down when the order is
-   recorded (stockDeducted), and the order reaches Daily Sales only when
-   it is billed (admin: "Print & Bill"; here: "Save & bill" / "Mark
-   billed"), as a taaza_daily_sales row with id = billNum, type 'outside'.
-   The admin panel sees every change live through its realtime listener.
+   tab. They live where the web keeps them: ONE array in taaza_sync
+   (key 'taaza_outside_orders'), each order identified by billNum. Every
+   change here re-reads that array fresh, changes just the one order and
+   writes it back, so the window in which a web save at the same instant
+   could overwrite it is kept as short as possible.
+   Stock is drawn down when the order is recorded (stockDeducted), and
+   the order reaches Daily Sales only when it is billed (admin: "Print &
+   Bill"; here: "Save & bill" / "Mark billed"), as a taaza_daily_sales
+   row with id = billNum, type 'outside'.
    ================================================================= */
+var OUT_KEY = 'taaza_outside_orders';
 function newOutId() {
   var d = new Date(), abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = '', buf = crypto.getRandomValues(new Uint8Array(4));
   for (var i = 0; i < 4; i++) r += abc[buf[i] % abc.length];
   return 'OUT-' + String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-' + r;
 }
-function tableMissing(err) {
-  return !!err && (err.code === '42P01' || err.code === 'PGRST205' || /relation .* does not exist|Could not find the table/i.test(err.message || ''));
+/* All counter orders for billsDate from the full array (id = billNum). */
+function setCounterAll(arr) {
+  counterOrders = (Array.isArray(arr) ? arr : []).filter(function (o) { return o && o.billNum && o.date === billsDate; })
+    .map(function (o) { return Object.assign({}, o, { id: o.billNum }); });
 }
-var counterMissing = false;      /* supabase-outside-orders.sql not run yet */
-
 function upsertCounter(id, rec) {
   var match = rec && rec.date === billsDate;
   var i = counterOrders.findIndex(function (o) { return String(o.id) === String(id); });
   if (!match) { if (i >= 0) counterOrders.splice(i, 1); return; }
-  var row = Object.assign({}, rec, { id: rec.id != null ? rec.id : id });
+  var row = Object.assign({}, rec, { id: id });
   if (i >= 0) counterOrders[i] = row; else counterOrders.push(row);
+}
+/* Never treat a missing or odd answer as "no orders": writing an array
+   built on that would wipe every counter order. Saves are refused. */
+function fetchOutside() {
+  return sbc.from('taaza_sync').select('data').eq('key', OUT_KEY).maybeSingle().then(function (r) {
+    if (r.error) throw r.error;
+    if (!r.data || !Array.isArray(r.data.data)) throw new Error('counter orders could not be read');
+    return r.data.data;
+  });
 }
 function loadCounter() {
   if (!sbc || !billsDate) return;
   var want = billsDate;
   counterLoading = true; if (route === 'bills') renderBillsList();
-  sbc.from('taaza_outside_orders').select('id,data').eq('data->>date', want).then(function (r) {
+  fetchOutside().then(function (arr) {
     if (want !== billsDate) return;
     counterLoading = false;
-    counterMissing = tableMissing(r.error);
-    if (r.error && !counterMissing) { console.error(r.error); toast('⚠️ Could not load counter sales. Check the connection.', 'alert', 3500); }
-    else if (!r.error) { counterOrders = []; (r.data || []).forEach(function (row) { upsertCounter(row.id, row.data); }); }
+    setCounterAll(arr);
+    if (route === 'bills') renderBillsList();
+  }).catch(function (err) {
+    if (want !== billsDate) return;
+    counterLoading = false;
+    console.error(err);
+    toast('⚠️ Could not load counter sales. Check the connection.', 'alert', 3500);
     if (route === 'bills') renderBillsList();
   });
 }
+/* Written straight to the database, never through the retry outbox: a
+   copy of the whole list replayed minutes later could overwrite orders
+   the web added meanwhile. A failure is shown to staff instead. */
+function saveOutside(all) {
+  return sbc.from('taaza_sync').upsert({ key: OUT_KEY, data: all, updated_at: new Date().toISOString() })
+    .then(function (r) { if (r.error) throw r.error; });
+}
+/* Stored records stay exactly in the web's shape (no id field). */
+function outRecord(o) { var c = Object.assign({}, o); delete c.id; return c; }
 
 function renderCounterList() {
   var el = $('billsList'); if (!el) return;
   var isTodaySel = billsDate === localDate();
   var html = isTodaySel ? '<button class="newbk" style="margin:0 0 14px" onclick="openTarget(\'counter\',0)">＋ New counter sale</button>' : '';
-  if (counterMissing) {
-    el.innerHTML = '<div class="empty">Counter sales aren\'t set up in the database yet.<br>Ask the manager to run <b>supabase-outside-orders.sql</b> in Supabase.</div>';
-    return;
-  }
   if (counterLoading && !counterOrders.length) { el.innerHTML = html + '<div class="empty"><span class="spin"></span></div>'; return; }
   /* Web-made orders have only time (HH:MM); app-made also createdAt. */
   var list = counterOrders.slice().sort(function (a, b) {
@@ -1403,16 +1425,16 @@ function saveCounterSale(billNow) {
   };
   if (billNow) { rec.billedBy = me.name; rec.billedAt = now.toISOString(); }
 
-  /* insert (never upsert) so a new sale can never replace another order. */
-  function claim(tries) {
-    rec.id = rec.billNum = newOutId();
-    return withTimeout(window._taazaDB.insert('taaza_outside_orders', rec.id, rec), 8000).then(function (r) {
-      if (r.error && r.error.code === '23505' && tries > 0) return claim(tries - 1);
-      if (r.error) throw r.error;
-    });
-  }
   var stock = null;
-  withTimeout(fetchStock(), 8000).then(function (s) { stock = s; return claim(3); }).then(function () {
+  withTimeout(Promise.all([fetchStock(), fetchOutside()]), 8000).then(function (res) {
+    stock = res[0];
+    var all = res[1], taken = {};
+    all.forEach(function (o) { if (o && o.billNum) taken[o.billNum] = 1; });
+    do { rec.billNum = newOutId(); } while (taken[rec.billNum]);
+    rec.id = rec.billNum;
+    all.push(outRecord(rec));
+    return saveOutside(all);
+  }).then(function () {
     var steps = [];
     if (stock && applyStockDelta(stock, [], items)) steps.push(dbSave('taaza_sync', 'taaza_stock', stock));
     if (billNow) steps.push(dbSave('taaza_daily_sales', rec.billNum, counterSalesRow(rec, null)));
@@ -1429,8 +1451,7 @@ function saveCounterSale(billNow) {
   }).catch(function (err) {
     console.error(err);
     sending = false; renderCounterSheet();
-    toast(tableMissing(err) ? '⚠️ Counter sales aren\'t set up in the database yet (run supabase-outside-orders.sql).'
-                            : '⚠️ Could not save. Check the connection and try again.', 'alert', 5000);
+    toast('⚠️ Could not save. Check the connection and try again.', 'alert', 5000);
   });
 }
 
@@ -1439,17 +1460,17 @@ function markCounterBilled(id) {
   if (_billing[id] || !needOnline('bill this order')) return;
   _billing[id] = 1;
   withTimeout(Promise.all([
-    sbc.from('taaza_outside_orders').select('data').eq('id', String(id)).maybeSingle(),
+    fetchOutside(),
     sbc.from('taaza_daily_sales').select('data').eq('id', String(id)).maybeSingle()
   ]), 8000).then(function (res) {
-    if (res[0].error) throw res[0].error;
     if (res[1].error) throw res[1].error;
-    var o = res[0].data && res[0].data.data;
+    var all = res[0];
+    var idx = all.findIndex(function (x) { return x && String(x.billNum) === String(id); });
+    var o = idx >= 0 ? all[idx] : null;
     if (!o) { counterOrders = counterOrders.filter(function (x) { return String(x.id) !== String(id); }); renderBillsList(); toast('This order no longer exists — it may have been deleted on the web.', 'alert', 4500); return; }
-    o = Object.assign({}, o, { id: o.id != null ? o.id : id, billNum: o.billNum || id });
     var sale = counterSalesRow(o, res[1].data && res[1].data.data);
     o.printed = true; o.billedBy = me.name; o.billedAt = new Date().toISOString();
-    return dbSave('taaza_daily_sales', String(id), sale).then(function () { return dbSave('taaza_outside_orders', String(id), o); }).then(function () {
+    return dbSave('taaza_daily_sales', String(id), sale).then(function () { return saveOutside(all); }).then(function () {
       upsertCounter(id, o); renderBillsList();
       vibrate([30, 60, 30]);
       toast('🧾 ' + esc(o.billNum) + ' billed · ' + rs(o.total) + ' added to Daily Sales', '', 3500);
@@ -1484,19 +1505,18 @@ function saveEditCounter() {
   var e = edit, id = String(e.id);
 
   withTimeout(Promise.all([
-    sbc.from('taaza_outside_orders').select('data').eq('id', id).maybeSingle(),
+    fetchOutside(),
     fetchStock(),
     sbc.from('taaza_daily_sales').select('data').eq('id', id).maybeSingle()
   ]), 8000).then(function (res) {
-    if (res[0].error) throw res[0].error;
     if (res[2].error) throw res[2].error;
-    var o = res[0].data && res[0].data.data;
+    var all = res[0];
+    var o = all.find(function (x) { return x && String(x.billNum) === id; });
     if (!o) {
       edit = null; closeSheet();
       toast('This order no longer exists — it may have been deleted on the web. Your changes were not saved.', 'alert', 5000);
       return;
     }
-    o = Object.assign({}, o, { id: o.id != null ? o.id : e.id, billNum: o.billNum || e.id });
     var sub = e.items.reduce(function (s, i) { return s + i.price * i.qty; }, 0);
     var discount = Math.min(sub, Number(e.discount) || 0);
     o.guestName = String(e.guestName || '').trim() || 'Walk-in';
@@ -1513,7 +1533,7 @@ function saveEditCounter() {
     var stock = res[1];
     var steps = [];
     if (stock && applyStockDelta(stock, e.orig, e.items)) steps.push(dbSave('taaza_sync', 'taaza_stock', stock));
-    steps.push(dbSave('taaza_outside_orders', id, o));
+    steps.push(saveOutside(all));
     var existingSale = res[2].data && res[2].data.data;
     if (o.printed || existingSale) steps.push(dbSave('taaza_daily_sales', id, counterSalesRow(o, existingSale)));
     return Promise.all(steps).then(function () {
