@@ -2251,6 +2251,9 @@
                     </div>
                 </div>
 
+                <!-- Missing-sales check: paid stays whose food never reached Daily Sales, unbilled counter orders -->
+                <div id="dsWarnings"></div>
+
                 <!-- Summary cards -->
                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px;margin-bottom:20px">
                     <div class="stat-card" style="margin:0"><span class="stat-num" id="dsGross" style="font-size:1.35rem">Rs. 0</span><div class="stat-label">Total Sales</div></div>
@@ -5566,7 +5569,7 @@ function saveResBillChanges() {
             guestName: target.fullName || '', date: todayStr(),
             time: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
             items: [], sub: roomPay, discount: 0, taxAmt: 0, grand: roomPay,
-            paymentMethod: 'Cash', paymentStatus: 'Paid', createdAt: new Date().toISOString()
+            paymentMethod: paymentKind(target.paymentMethod), paymentStatus: 'Paid', createdAt: new Date().toISOString()
         });
         saveData(SALES_KEY, paySales);
     }
@@ -5640,9 +5643,9 @@ function markBalancePaid(reservationId) {
     /* bal (from _getBalanceDue) covers room + any unpaid room food
        orders / swim tickets. Only the room portion is new revenue to
        record here — food and swim reach Daily Sales on their own lines
-       once their bills are printed (room order "Print & Bill" or the
-       folio, room swim tickets at issue), so re-adding them under "Room Charges" would double
-       count them. r.deposit, however, is the guest-facing "amount
+       (room orders when billed — "Print & Bill", the folio, or this
+       settlement via _markRoomOrdersServed; room swim tickets at issue),
+       so re-adding them under "Room Charges" would double count them. r.deposit, however, is the guest-facing "amount
        paid" tracker used by the invoice (grandTotal - deposit), so it
        must absorb the *full* bal or the invoice keeps showing food/
        swim as still owed even after this settles them. */
@@ -5670,7 +5673,7 @@ function markBalancePaid(reservationId) {
        of blindly pushing roomBal — so a room charge that was already
        recorded can never be recorded a second time. */
     if (roomBal > 0 || _reservationRoomChargeRecorded(r) !== (Number(r.total) || 0)) {
-        _ensureReservationRoomChargeRecorded(r, 'balance', { at: r.balancePaidAt, paymentMethod: 'Cash' });
+        _ensureReservationRoomChargeRecorded(r, 'balance', { at: r.balancePaidAt, paymentMethod: paymentKind(r.paymentMethod) });
     }
     _syncReservationDiscount(r);
     _markRoomOrdersServed(r);
@@ -8811,8 +8814,9 @@ function _markRoomSwimTicketsPaid(r) {
    not paid per-order the way a Dine-in table is. Staff can mark an order
    served by hand (markRoomOrderServed), but if they never do, "served" is
    still the ONLY thing that deducts stock (updateQrOrderStatus), so
-   something has to reach it eventually. (Daily Sales is separate: an
-   order only lands there once its bill is printed — _markRoomOrderBilled.)
+   something has to reach it eventually. Settling also bills every one of
+   the stay's orders into Daily Sales (_markRoomOrderBilled), since the
+   guest has just paid for them.
    Mirrors how completePayment
    auto-flips a table's orders to served the moment its bill is paid: here,
    the moment this room's balance reads settled (markBalancePaid, or the
@@ -8833,6 +8837,17 @@ function _markRoomOrdersServed(r) {
         try { updateQrOrderStatus(o.id, 'served'); }
         catch (e) { console.error('[Taaza] could not settle room order ' + o.id + ':', e); }
     });
+    /* The guest has paid for this stay's food as part of settling, so
+       every one of its room orders is billed now and reaches Daily Sales
+       — otherwise food paid at checkout never counted unless someone
+       also pressed "Print & Bill" on each order. Find-or-create, so an
+       order already billed is never counted twice. */
+    var method = paymentKind(r.paymentMethod);
+    _reservationRoomOrders(r).forEach(function(o) {
+        try { _markRoomOrderBilled(o.id, method); }
+        catch (e) { console.error('[Taaza] could not bill room order ' + o.id + ':', e); }
+    });
+    if (typeof renderRoomOrders === 'function') renderRoomOrders();
 }
 
 /* Room orders (QR/admin food orders billed to a room) only ever record a
@@ -9635,6 +9650,87 @@ function renderDailySales() {
     renderDeptBreakdown(paidSales);
     renderPaymentBreakdown(paidSales);
     renderDetailedSalesTable(sales);
+    renderSalesWarnings();
+}
+
+/* ===== Missing-sales check =====
+   Money a guest has paid must always be in Daily Sales. Room food
+   orders reach it only when billed, and a stay settled before that
+   rule existed (or from an older app version) could leave food the
+   guest paid for out of the report. This flags, for the dates being
+   viewed, every room order on a fully paid stay that has no Daily
+   Sales row, and offers a one-click fix. Unbilled counter orders are
+   listed too (they count only once billed — by design — so they are
+   shown, not auto-added). */
+function _localDateOf(iso) {
+    var d = iso ? new Date(iso) : new Date();
+    if (isNaN(d)) return '';
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function _unbilledPaidStayOrders() {
+    var range = _dsRange();
+    var sales = getData(SALES_KEY);
+    var seen  = {};
+    var out   = [];
+    getData('taaza_reservations').forEach(function(r) {
+        if (!(r.balancePaid || r.status === 'Fully Paid')) return;
+        _reservationRoomOrders(r).forEach(function(o) {
+            if (seen[o.id]) return;
+            var d = _localDateOf(o.orderedAt);
+            if (d < range.from || d > range.to) return;
+            if (_isRoomOrderBilled(o, sales)) return;
+            seen[o.id] = true;
+            out.push({ r: r, o: o });
+        });
+    });
+    return out;
+}
+
+function renderSalesWarnings() {
+    var el = document.getElementById('dsWarnings');
+    if (!el) return;
+    var range   = _dsRange();
+    var missing = _unbilledPaidStayOrders();
+    var counter = getData(OUTSIDE_KEY).filter(function(o) {
+        if (o.date < range.from || o.date > range.to || o.printed) return false;
+        return !getData(SALES_KEY).some(function(s) { return String(s.id) === String(o.billNum); });
+    });
+    var html = '';
+    if (missing.length) {
+        var amt = missing.reduce(function(t, x) { return t + (Number(x.o.total) || 0); }, 0);
+        var rooms = {};
+        missing.forEach(function(x) { rooms[(x.r.roomNumber ? 'Room ' + x.r.roomNumber + ' — ' : '') + (x.r.fullName || x.r.id)] = 1; });
+        html += '<div class="admin-card" style="margin-bottom:16px;border-left:4px solid var(--danger);background:var(--danger-bg)">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">' +
+                '<div><strong style="color:var(--danger)">&#x26A0;&#xFE0F; Rs. ' + amt.toLocaleString() + ' of paid room food is missing from Daily Sales</strong>' +
+                '<div style="font-size:0.82rem;color:var(--mid);margin-top:4px">' + missing.length + ' order' + (missing.length > 1 ? 's' : '') + ' on fully paid stays: ' + esc(Object.keys(rooms).join(', ')) + '</div></div>' +
+                '<button class="ds-action-btn" onclick="fixUnbilledStayOrders()">Add to Daily Sales</button>' +
+            '</div></div>';
+    }
+    if (counter.length) {
+        var camt = counter.reduce(function(t, o) { return t + (Number(o.total) || 0); }, 0);
+        html += '<div class="admin-card" style="margin-bottom:16px;border-left:4px solid var(--warning);background:var(--warning-bg)">' +
+            '<strong style="color:var(--warning)">&#x1F9FE; ' + counter.length + ' counter order' + (counter.length > 1 ? 's' : '') + ' (Rs. ' + camt.toLocaleString() + ') saved but not billed yet</strong>' +
+            '<div style="font-size:0.82rem;color:var(--mid);margin-top:4px">' + esc(counter.map(function(o) { return o.billNum + ' (' + (o.guestName || 'guest') + ', Rs. ' + (o.total || 0) + ')'; }).join(', ')) +
+            ' — not counted until billed. If the money was taken, print/bill it from Counter Sales.</div></div>';
+    }
+    el.innerHTML = html;
+}
+
+function fixUnbilledStayOrders() {
+    var missing = _unbilledPaidStayOrders();
+    if (!missing.length) { renderDailySales(); return; }
+    var amt = missing.reduce(function(t, x) { return t + (Number(x.o.total) || 0); }, 0);
+    if (!confirm('Add ' + missing.length + ' paid room food order(s), Rs. ' + amt.toLocaleString() + ', to Daily Sales?')) return;
+    missing.forEach(function(x) {
+        try { _markRoomOrderBilled(x.o.id, paymentKind(x.r.paymentMethod)); }
+        catch (e) { console.error('[Taaza] could not bill room order ' + x.o.id + ':', e); }
+    });
+    auditLog('CREATE', 'Daily Sales', 'Added ' + missing.length + ' paid room food order(s), Rs.' + amt + ', that were missing from Daily Sales');
+    if (typeof renderRoomOrders === 'function') renderRoomOrders();
+    renderDailySales();
+    showBanner('&#x2705; Rs. ' + amt.toLocaleString() + ' of room food added to Daily Sales.');
 }
 
 function renderDeptBreakdown(sales) {
@@ -13131,7 +13227,7 @@ function updateQrOrderStatus(id, newStatus) {
    but not yet billed never shows in Daily Sales. Find-or-create keyed
    on the order id, so a reprint can't double-count it. Returns true if
    the order was found. */
-function _markRoomOrderBilled(id) {
+function _markRoomOrderBilled(id, paymentMethod) {
     var orders = getQrOrders();
     var o = orders.find(function(x){ return String(x.id) === String(id); });
     if (!o) return false;
@@ -13149,7 +13245,10 @@ function _markRoomOrderBilled(id) {
         target = {
             id:        o.id,
             type:      'qr-room',
-            date:      orderedAt.toISOString().split('T')[0],
+            /* Local calendar day (like todayStr), not the UTC one —
+               an order placed before 05:45 Nepal time is otherwise
+               stamped with the previous day. */
+            date:      orderedAt.getFullYear() + '-' + String(orderedAt.getMonth() + 1).padStart(2, '0') + '-' + String(orderedAt.getDate()).padStart(2, '0'),
             time:      orderedAt.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }),
             billNum:   o.id,
             createdAt: orderedAt.toISOString()
@@ -13168,6 +13267,7 @@ function _markRoomOrderBilled(id) {
     target.taxPercent = o.taxPercent || 0;
     target.taxAmt     = o.taxAmt || 0;
     target.grand      = o.total || sub;
+    if (paymentMethod) target.paymentMethod = paymentMethod;
     /* Stock is drawn down when the order is served; carry that flag onto
        the Daily Sales row so a later delete from Daily Sales restocks it
        and never re-deducts. */

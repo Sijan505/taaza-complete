@@ -2352,9 +2352,9 @@ function balanceDue(r, ex) {
 }
 /* _markRoomOrdersServed(r) + updateQrOrderStatus('served'): this stay's
    open room orders are served, drawing their stock down once. */
-function settleStayOrders(r, ex) {
+function settleStayOrders(r, ex, method) {
   var open = stayOrders(r, ex).filter(function (o) { return o.status === 'pending' || o.status === 'preparing'; });
-  if (!open.length) return Promise.resolve();
+  if (!open.length) return billStayOrders(r, ex, method);
   return readBlob('taaza_stock').then(function (stock) {
     var stockChanged = false;
     var jobs = open.map(function (o) {
@@ -2377,7 +2377,39 @@ function settleStayOrders(r, ex) {
     });
     if (stockChanged) jobs.push(dbSave('taaza_sync', 'taaza_stock', stock));
     return Promise.all(jobs);
-  });
+  }).then(function () { return billStayOrders(r, ex, method); });
+}
+/* _markRoomOrderBilled for every order of a settled stay: the guest has
+   just paid for this food, so each order gets its Daily Sales row now
+   (find-or-create on the order id — never counted twice). Without this,
+   food paid at checkout only counted if someone also pressed "Print &
+   Bill" on every order. */
+function billStayOrders(r, ex, method) {
+  method = method || payKind(r.paymentMethod);
+  var mine = stayOrders(r, ex);
+  if (!mine.length) return Promise.resolve();
+  return Promise.all(mine.map(function (o) {
+    return sbc.from('taaza_daily_sales').select('id,data').eq('data->>billNum', String(o.id)).then(function (q) {
+      if (q.error) throw q.error;
+      var jobs = [];
+      if (!(q.data || []).length) {
+        var at = o.orderedAt ? new Date(o.orderedAt) : new Date();
+        var sub = typeof o.subtotal !== 'undefined' ? o.subtotal : (o.total || 0);
+        var row = {
+          id: o.id, type: 'qr-room', date: localDate(at), time: hhmm(at), billNum: o.id, createdAt: at.toISOString(),
+          tableNum: null, roomNum: o.roomNum || null, guestName: o.guestName || r.fullName || '', note: o.note || '',
+          items: (o.items || []).map(function (i) { return { name: i.name, emoji: i.emoji || '🍽️', qty: i.qty, price: i.price }; }),
+          sub: sub, taxPercent: o.taxPercent || 0, taxAmt: o.taxAmt || 0, grand: o.total || sub,
+          paymentMethod: method, stockDeducted: o.stockDeducted === true
+        };
+        if (o.reservationId) row.reservationId = o.reservationId;
+        if (o.stockRestored) row.stockRestored = true;
+        jobs.push(dbSave('taaza_daily_sales', String(o.id), row));
+      }
+      if (!o.billed) { o.billed = true; o.billedAt = new Date().toISOString(); jobs.push(dbSave('taaza_qr_orders', o.id, o)); }
+      return Promise.all(jobs);
+    });
+  }));
 }
 /* _markRoomSwimTicketsPaid(r). */
 function settleStayTickets(r) {
@@ -2510,7 +2542,7 @@ function stayMarkPaid() {
           var recorded = rows.reduce(function (s, x) { return s + (Number(x.grand) || 0); }, 0);
           if (roomBal > 0 || recorded !== (Number(r2.total) || 0)) return ensureRoomCharge(r2, 'balance', { at: now, paymentMethod: method });
         }).then(function () { return syncResDiscount(r2); })
-          .then(function () { return settleStayOrders(r2, f.ex); })
+          .then(function () { return settleStayOrders(r2, f.ex, method); })
           .then(function () { return settleStayTickets(r2); })
           .then(function () { return addLoyalty(r2, bal); })
           .then(function () { vibrate([30, 60, 30]); toast('✅ ' + rs(bal) + ' marked paid', '', 3000); });
@@ -2544,7 +2576,7 @@ function stayRecordPayment() {
               grand: roomPay, paymentMethod: method, paymentStatus: 'Paid', createdAt: now.toISOString() });
           }
           if (r2.balancePaid) jobs = jobs.then(function () { return ensureRoomCharge(r2, 'topup', { paymentMethod: method }); }).then(function () { return syncResDiscount(r2); });
-          if (settled) jobs = jobs.then(function () { return settleStayOrders(r2, f.ex); }).then(function () { return settleStayTickets(r2); });
+          if (settled) jobs = jobs.then(function () { return settleStayOrders(r2, f.ex, method); }).then(function () { return settleStayTickets(r2); });
           return jobs.then(function () { toast('✅ Payment of ' + rs(amt) + ' recorded' + (settled ? ' — fully paid' : ''), '', 3000); });
         });
       });
