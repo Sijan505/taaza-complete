@@ -117,7 +117,7 @@
   function refreshUsage() {
     var lim = $('bkLimitMb');
     if (lim && !lim.value) lim.value = limitMb();
-    if ($('bkDownloadStatus') && !$('bkDownloadStatus').dataset.busy) $('bkDownloadStatus').textContent = lastBackupText();
+    if ($('bkDownloadStatus') && !$('bkDownloadStatus').dataset.busy && !$('bkDownloadStatus').querySelector('button')) $('bkDownloadStatus').textContent = lastBackupText();
 
     var db = client();
     if (!db) {
@@ -165,6 +165,40 @@
     return page(0);
   }
 
+  function saveFile(blob, name, createdAt, st) {
+    function done(how) {
+      localStorage.setItem(LAST_BACKUP_KEY, createdAt);
+      var note = document.createElement('div');
+      note.style.marginTop = '8px';
+      note.style.color = 'var(--success)';
+      note.style.fontWeight = '600';
+      note.textContent = how + ' ' + name + ' — keep it somewhere private (it has guest details).';
+      st.appendChild(note);
+    }
+    var file = null;
+    try { file = new File([blob], name, { type: 'application/json' }); } catch (e) {}
+    var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (touch && file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: 'Taaza backup' }).then(function () {
+        done('Shared');
+      }, function (e) {
+        if (e && e.name === 'AbortError') return;   // closed the share sheet
+        linkDownload();
+      });
+      return;
+    }
+    linkDownload();
+    function linkDownload() {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 60000);
+      done('Saved to Downloads as');
+    }
+  }
+
   function download() {
     var db = client();
     var btn = $('bkDownloadBtn');
@@ -195,14 +229,20 @@
     chain.then(function () {
       var blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
       var stamp = out.created_at.slice(0, 16).replace(/[:T]/g, '-');
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'taaza-backup-' + stamp + '.json';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-      localStorage.setItem(LAST_BACKUP_KEY, out.created_at);
-      st.textContent = 'Backup saved (' + fmtBytes(blob.size) + '): ' + counts.join(', ') + ' rows.';
+      var name = 'taaza-backup-' + stamp + '.json';
+      // Reading takes a few seconds, so the tap that started it has
+      // expired: phones and installed apps then silently block an
+      // automatic download. Offer a fresh button to tap instead.
+      st.innerHTML = '';
+      var msg = document.createElement('div');
+      msg.textContent = 'Backup ready (' + fmtBytes(blob.size) + '): ' + counts.join(', ') + ' rows. Tap below to save it.';
+      var save = document.createElement('button');
+      save.className = 'bk-btn bk-btn-primary';
+      save.style.marginTop = '10px';
+      save.textContent = '💾 Save backup file';
+      save.onclick = function () { saveFile(blob, name, out.created_at, st); };
+      st.appendChild(msg);
+      st.appendChild(save);
       if (typeof window.auditLog === 'function') window.auditLog('CREATE', 'settings', 'Downloaded database backup');
     }).catch(function (e) {
       st.textContent = 'Backup failed: ' + (e && e.message || e) + '. Nothing was saved; try again.';
