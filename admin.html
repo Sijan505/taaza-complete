@@ -210,6 +210,19 @@
         }
 
         /* ── Cards ── */
+        .bk-meter { height:18px; background:#eef2f6; border-radius:10px; overflow:hidden; margin:16px 0 10px; }
+        .bk-meter-fill { height:100%; background:var(--success); border-radius:10px; transition:width .4s ease, background .2s; }
+        .bk-meter-fill.warn { background:#f59e0b; }
+        .bk-meter-fill.full { background:var(--danger); }
+        .bk-big { font-size:1.4rem; font-weight:800; }
+        .bk-alert { margin-top:12px; padding:10px 14px; border-radius:10px; font-size:0.85rem; font-weight:600; }
+        .bk-btn { border:none; padding:10px 18px; border-radius:8px; font-weight:700; font-size:0.88rem; cursor:pointer; font-family:inherit; }
+        .bk-btn:disabled { opacity:.55; cursor:default; }
+        .bk-btn-primary { background:var(--success); color:#fff; }
+        .bk-btn-danger { background:var(--danger); color:#fff; }
+        .bk-btn-ghost { background:#f1f5f9; color:#334155; padding:7px 14px; font-size:0.8rem; }
+        .bk-input { padding:9px 12px; border:1px solid #d1d5db; border-radius:8px; font-family:inherit; font-size:0.88rem; width:100%; box-sizing:border-box; }
+        .bk-tbl-row { display:flex; justify-content:space-between; gap:10px; padding:5px 0; border-bottom:1px solid #f1f5f9; }
         .admin-card {
             background: #fff !important;
             border-radius: 14px !important;
@@ -800,6 +813,7 @@
                 <optgroup label="— System">
                 <option value="auditLog">🔍 Audit Log</option>
                 <option value="settings">⚙️ Settings</option>
+                <option value="backup">💾 Backup &amp; Storage</option>
                 </optgroup>
             </select>
             <button onclick="doLogout()" style="flex-shrink:0;background:var(--danger);color:#fff;border:none;padding:10px 14px;border-radius:8px;font-size:0.85rem;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif;white-space:nowrap;touch-action:manipulation">&#x1F6AA; Logout</button>
@@ -842,6 +856,7 @@
             <h3>SYSTEM</h3>
             <a href="#" class="sidebar-link" onclick="return showTab('auditLog', this)">&#x1F50D; Audit Log</a>
             <a href="#" class="sidebar-link" onclick="return showTab('settings', this)">&#x2699;&#xFE0F; Settings</a>
+            <a href="#" class="sidebar-link" onclick="return showTab('backup', this)">&#x1F4BE; Backup &amp; Storage <span id="adminNotifBackup" class="notification-badge" style="display:none;background:var(--danger)">!</span></a>
         </aside>
 
         <!-- Content -->
@@ -3169,6 +3184,60 @@
                 </div>
             </div><!-- end tab-reviews -->
 
+            <!-- ==================== BACKUP & STORAGE TAB ==================== -->
+            <div class="admin-tab" id="tab-backup">
+                <h2 class="admin-section-title">&#x1F4BE; Backup &amp; Storage</h2>
+
+                <div class="admin-card">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+                        <div>
+                            <div style="font-weight:700;font-size:1rem">Database storage</div>
+                            <div id="bkUsageSub" style="color:#64748b;font-size:0.85rem;margin-top:2px">Checking&hellip;</div>
+                        </div>
+                        <button class="bk-btn bk-btn-ghost" onclick="taazaBackup.refreshUsage()">&#x21BB; Refresh</button>
+                    </div>
+                    <div class="bk-meter"><div id="bkMeterFill" class="bk-meter-fill" style="width:0%"></div></div>
+                    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:0.9rem">
+                        <div><span id="bkUsedPct" class="bk-big">&ndash;</span> used</div>
+                        <div><span id="bkLeftPct" class="bk-big">&ndash;</span> left before the limit is full</div>
+                    </div>
+                    <div id="bkAlert" class="bk-alert" style="display:none"></div>
+                    <div style="margin-top:14px;font-size:0.82rem;color:#64748b;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                        Plan limit:
+                        <input id="bkLimitMb" type="number" min="1" step="1" style="width:90px;padding:5px 8px;border:1px solid #d1d5db;border-radius:6px;font-family:inherit" onchange="taazaBackup.setLimit(this.value)"> MB
+                        <span>(Supabase free plan = 500 MB)</span>
+                    </div>
+                    <details style="margin-top:14px">
+                        <summary style="cursor:pointer;font-size:0.85rem;font-weight:600">Size by table</summary>
+                        <div id="bkTables" style="margin-top:8px;font-size:0.85rem"></div>
+                    </details>
+                </div>
+
+                <div class="admin-card">
+                    <div style="font-weight:700;font-size:1rem">Download a backup</div>
+                    <p style="color:#64748b;font-size:0.85rem;margin:4px 0 12px">Saves every reservation, order, sale, table, menu item, staff and setting into one file on this device. Take one before the database fills up, and keep it somewhere safe.</p>
+                    <button id="bkDownloadBtn" class="bk-btn bk-btn-primary" onclick="taazaBackup.download()">&#x2B07;&#xFE0F; Download backup</button>
+                    <div id="bkDownloadStatus" style="margin-top:10px;font-size:0.85rem;color:#64748b"></div>
+                </div>
+
+                <div class="admin-card">
+                    <div style="font-weight:700;font-size:1rem">Move to a new database</div>
+                    <ol style="color:#334155;font-size:0.85rem;margin:8px 0 14px;padding-left:20px;line-height:1.7">
+                        <li>Download a backup above.</li>
+                        <li>Create a new project at supabase.com. In its SQL Editor, run <code>supabase-schema.sql</code>, <code>supabase-history.sql</code>, <code>supabase-rooms.sql</code> and <code>supabase-usage.sql</code>.</li>
+                        <li>From the new project's Settings &rarr; API, paste the Project URL and the anon/publishable key below, choose the backup file, then press Restore.</li>
+                        <li>Put the same URL and key into <code>js/supabase-config.js</code> and deploy, so every device switches to the new database.</li>
+                    </ol>
+                    <div style="display:grid;gap:8px;max-width:560px">
+                        <input id="bkTargetUrl" type="url" placeholder="New project URL (leave blank = current database)" class="bk-input">
+                        <input id="bkTargetKey" type="text" placeholder="New project anon / publishable key" class="bk-input" autocomplete="off">
+                        <input id="bkFile" type="file" accept=".json,application/json" class="bk-input">
+                    </div>
+                    <button id="bkRestoreBtn" class="bk-btn bk-btn-danger" style="margin-top:12px" onclick="taazaBackup.restore()">&#x2B06;&#xFE0F; Restore backup</button>
+                    <div id="bkRestoreStatus" style="margin-top:10px;font-size:0.85rem;color:#64748b;white-space:pre-line"></div>
+                </div>
+            </div><!-- end tab-backup -->
+
             <!-- ==================== AUDIT LOG TAB ==================== -->
             <div class="admin-tab" id="tab-auditLog">
                 <h2 class="admin-section-title">&#x1F50D; Audit Log</h2>
@@ -3543,7 +3612,7 @@ function applyRoleRestrictions() {
     /* Tabs hidden from waiters/non-managers */
     var waiterHidden   = ['dailySales'];
     /* Tabs hidden from everyone except manager/owner */
-    var managerOnly    = ['guests', 'staff', 'settings', 'loyalty', 'reviews', 'auditLog'];
+    var managerOnly    = ['guests', 'staff', 'settings', 'loyalty', 'reviews', 'auditLog', 'backup'];
     var hiddenTabs     = isManager ? [] : waiterHidden.concat(managerOnly);
 
     document.querySelectorAll('.sidebar-link').forEach(function(a) {
@@ -4225,7 +4294,7 @@ function saveData(key, arr) { localStorage.setItem(key, JSON.stringify(arr)); }
 
 /* ===== TAB SWITCHING ===== */
 function showTab(name, linkEl) {
-    var managerOnlyTabs = ['guests', 'staff', 'ledger', 'settings', 'loyalty', 'reviews', 'auditLog', 'expenses'];
+    var managerOnlyTabs = ['guests', 'staff', 'ledger', 'settings', 'loyalty', 'reviews', 'auditLog', 'expenses', 'backup'];
     if (managerOnlyTabs.indexOf(name) !== -1 && !_isManagerOrAbove()) {
         alert('Access restricted. Only managers and the owner can view this section.');
         return false;
@@ -4258,6 +4327,7 @@ function showTab(name, linkEl) {
     if (name === 'loyalty')       renderLoyaltyTab();
     if (name === 'reviews')       renderReviews();
     if (name === 'auditLog')      renderAuditLog();
+    if (name === 'backup' && window.taazaBackup) taazaBackup.refreshUsage();
     return false;
 }
 
@@ -13979,6 +14049,7 @@ checkAuth();
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase-config.js?v=2"></script>
 <script src="js/supabase-sync.js?v=5"></script>
+<script src="js/admin-backup.js?v=1"></script>
 <!-- ===== STAFF APP DOWNLOAD (dashboard "Staff App" button) ===== -->
 <div id="appDlModal" onclick="if(event.target===this)closeAppDownload()" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,34,24,.6);align-items:center;justify-content:center;padding:16px">
   <div style="background:#fff;border-radius:20px;max-width:440px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 24px 60px rgba(0,0,0,.3);font-family:Inter,sans-serif">
