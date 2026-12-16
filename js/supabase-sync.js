@@ -584,9 +584,12 @@
     // accounts payload landing moments later was discarded by the
     // RESYNC_GUARD_MS check above. Wrapped in try/finally so a render
     // that throws can't leave _syncInProgress stuck true forever.
+    // Returns false when the value was NOT applied (hydration blocked, or
+    // a local edit of this key is too recent), so incremental syncs know
+    // not to advance their "seen up to" cursor past it.
     function applyLocal(key, value) {
-      if (_hydrationBlocked) return;
-      if (Date.now() - (_lastLocalWriteAt[key] || 0) < RESYNC_GUARD_MS) return;
+      if (_hydrationBlocked) return false;
+      if (Date.now() - (_lastLocalWriteAt[key] || 0) < RESYNC_GUARD_MS) return false;
       _syncInProgress = true;
       try {
         _origSetItem.call(localStorage, key, value);
@@ -594,6 +597,7 @@
       } finally {
         _syncInProgress = false;
       }
+      return true;
     }
 
     // Sync admin-only key to taaza_sync/{key}.
@@ -876,13 +880,32 @@
 
     // Highest updated_at seen per table, so a catch-up pull can ask for
     // "only rows changed since" instead of re-downloading the whole
-    // table every time. In-memory only — a page reload re-hydrates fully
-    // once (via refreshCollection below) and repopulates this.
-    var _lastSeen = {};
+    // table. Kept in localStorage next to the data it describes, so a
+    // page reload also pulls only what changed (the full download used to
+    // run on every load and every time the window regained focus — the
+    // main use of the Supabase data-transfer quota). Tied to the database
+    // URL: a different database starts from a full download.
+    // updated_at is stamped by the database itself on insert and update
+    // (supabase-schema.sql), so a device's wrong clock can't hide a row.
+    var CURSOR_KEY = 'taaza_sync_cursors';
+    function _loadCursorMap(key) {
+      try {
+        var c = JSON.parse(localStorage.getItem(key) || 'null');
+        return (c && c.src === _currentSource && c.t && typeof c.t === 'object') ? c.t : {};
+      } catch (e) { return {}; }
+    }
+    function _saveCursorMap(key, map) {
+      try { _origSetItem.call(localStorage, key, JSON.stringify({ src: _currentSource, t: map })); } catch (e) {}
+    }
+    var _lastSeen = _loadCursorMap(CURSOR_KEY);
     function _bumpLastSeen(table, rows) {
       var mx = _lastSeen[table] || '';
       (rows || []).forEach(function (r) { if (r && r.updated_at && r.updated_at > mx) mx = r.updated_at; });
-      if (mx) _lastSeen[table] = mx;
+      if (mx && mx !== _lastSeen[table]) { _lastSeen[table] = mx; _saveCursorMap(CURSOR_KEY, _lastSeen); }
+    }
+    function _resetCursors() {
+      _lastSeen = {}; _saveCursorMap(CURSOR_KEY, _lastSeen);
+      _keyVer = {};   _saveCursorMap(KEYVER_KEY, _keyVer);
     }
 
     // Refetch an entire id-keyed table and mirror it into localStorage.
@@ -892,8 +915,8 @@
       opts = opts || {};
       fetchAllRows(table, function () { return db.from(table).select('data,updated_at'); }).then(function (res) {
         if (res.error) { console.error('[Taaza]', table, 'fetch error:', res.error); return; }
-        _bumpLastSeen(table, res.data || []);
-        var items = (res.data || []).map(function (row) { return row.data; });
+        var rows = res.data || [];
+        var items = rows.map(function (row) { return row.data; });
         if (opts.sortByCreatedAtDesc) {
           items.sort(function (a, b) { return new Date(b.createdAt || 0) - new Date(a.createdAt || 0); });
         }
@@ -910,7 +933,7 @@
             return o;
           });
         }
-        applyLocal(table, JSON.stringify(items));
+        if (applyLocal(table, JSON.stringify(items))) _bumpLastSeen(table, rows);
       }).catch(function (e) { console.error('[Taaza]', table, 'fetch error:', e); });
     }
 
@@ -920,7 +943,7 @@
     // small write instead of a full-table download + rewrite.
     function mergeLocalCollection(key, items, opts) {
       opts = opts || {};
-      if (!items || !items.length) return;
+      if (!items || !items.length) return true;
       var arr;
       try { arr = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { arr = []; }
       if (!Array.isArray(arr)) arr = [];
@@ -939,7 +962,7 @@
       if (opts.sortByCreatedAtDesc) {
         arr.sort(function (a, b) { return new Date(b.createdAt || 0) - new Date(a.createdAt || 0); });
       }
-      applyLocal(key, JSON.stringify(arr));
+      return applyLocal(key, JSON.stringify(arr));
     }
 
     // Apply ONE realtime row change into localStorage[key] without
@@ -961,28 +984,81 @@
         }
         var row = payload.new || {};
         if (!row.data || typeof row.data !== 'object') { fullRefetch(); return; }
-        if (row.updated_at) _bumpLastSeen(key, [row]);
-        mergeLocalCollection(key, [row.data], opts);
+        if (mergeLocalCollection(key, [row.data], opts) && row.updated_at) _bumpLastSeen(key, [row]);
       } catch (e) {
         console.error('[Taaza] applyRowChange', key, e);
         fullRefetch();
       }
     }
 
-    // Catch-up pull of only the rows changed since we last saw them.
-    // Used by the realtime-is-probably-dead safety net for the big
-    // append-mostly tables, so recovery never re-downloads all history.
-    function refreshCollectionSince(table, opts) {
+    // Catch-up pull of only the rows changed since we last saw them, then
+    // a cheap row count to notice rows deleted on another device (only
+    // then is the id list fetched to drop them). Falls back to a full
+    // download when this device has no copy or no cursor yet.
+    var CURSOR_MARGIN_MS = 120000;  // rows committed slightly out of order
+    function _localArray(key) {
+      try { var a = JSON.parse(localStorage.getItem(key) || 'null'); return Array.isArray(a) ? a : null; }
+      catch (e) { return null; }
+    }
+    function syncCollection(table, opts) {
       opts = opts || {};
       var since = _lastSeen[table];
-      if (!since) { refreshCollection(table, opts); return; }
-      fetchAllRows(table, function () { return db.from(table).select('data,updated_at').gt('updated_at', since); }).then(function (res) {
+      var local = _localArray(table);
+      if (!since || !local || !local.length) { refreshCollection(table, opts); return; }
+      var from = new Date(new Date(since).getTime() - CURSOR_MARGIN_MS).toISOString();
+      fetchAllRows(table, function () { return db.from(table).select('data,updated_at').gt('updated_at', from); }).then(function (res) {
         if (res.error) { console.error('[Taaza]', table, 'incremental fetch error:', res.error); return; }
         var raw = res.data || [];
-        if (!raw.length) return;
-        _bumpLastSeen(table, raw);
-        mergeLocalCollection(table, raw.map(function (r) { return r.data; }), opts);
+        if (raw.length) {
+          if (!mergeLocalCollection(table, raw.map(function (r) { return r.data; }), opts)) return;
+          _bumpLastSeen(table, raw);
+        }
+        return db.from(table).select('id', { count: 'exact', head: true }).then(function (c) {
+          if (c.error || c.count == null) return;
+          var cur = _localArray(table) || [];
+          if (cur.length === c.count) return;
+          return fetchAllRows(table, function () { return db.from(table).select('id'); }).then(function (ids) {
+            if (ids.error) return;
+            var onServer = {};
+            (ids.data || []).forEach(function (r) { onServer[String(r.id)] = true; });
+            var have = {};
+            cur.forEach(function (x) { if (x && x.id != null) have[String(x.id)] = true; });
+            // A server row this device never got: rebuild from scratch.
+            if ((ids.data || []).some(function (r) { return !have[String(r.id)]; })) { refreshCollection(table, opts); return; }
+            // Rows deleted elsewhere. Keep anything still waiting to upload.
+            _readOutbox().forEach(function (it) { if (it.table === table) onServer[String(it.id)] = true; });
+            var next = cur.filter(function (x) { return x && x.id != null && onServer[String(x.id)]; });
+            if (next.length !== cur.length) applyLocal(table, JSON.stringify(next));
+          });
+        });
       }).catch(function (e) { console.error('[Taaza]', table, 'incremental fetch error:', e); });
+    }
+
+    // Admin settings keys (menu, staff, ledger, stock…): ask only for each
+    // key's updated_at, then download just the keys that changed.
+    var KEYVER_KEY = 'taaza_sync_key_versions';
+    var _keyVer = _loadCursorMap(KEYVER_KEY);
+    function _applySyncKey(row) {
+      if (!row || ADMIN_SYNC_KEYS.indexOf(row.key) === -1) return;
+      if (row.data === undefined || row.data === null) return;
+      if (applyLocal(row.key, JSON.stringify(row.data)) && row.updated_at) {
+        _keyVer[row.key] = row.updated_at;
+        _saveCursorMap(KEYVER_KEY, _keyVer);
+      }
+    }
+    function syncAdminKeys() {
+      db.from('taaza_sync').select('key,updated_at').then(function (res) {
+        if (res.error) { console.error('[Taaza] taaza_sync check error:', res.error); return; }
+        var changed = (res.data || []).filter(function (r) {
+          return ADMIN_SYNC_KEYS.indexOf(r.key) !== -1 &&
+            (r.updated_at !== _keyVer[r.key] || localStorage.getItem(r.key) == null);
+        }).map(function (r) { return r.key; });
+        if (!changed.length) return;
+        return db.from('taaza_sync').select('key,data,updated_at').in('key', changed).then(function (r2) {
+          if (r2.error) { console.error('[Taaza] taaza_sync fetch error:', r2.error); return; }
+          (r2.data || []).forEach(_applySyncKey);
+        });
+      }).catch(function (e) { console.error('[Taaza] taaza_sync sync error:', e); });
     }
 
     // Refetch Dine-In tables (one row per table, id = table number) and
@@ -1005,31 +1081,24 @@
     // Re-pulling everything fresh whenever the tab regains focus/visibility
     // or the network comes back online sidesteps that entirely — it does
     // not depend on the realtime channel still being alive.
+    // Catch-up only (rows/keys changed since last seen), and at most every
+    // 30 s. No longer on window 'focus': that fired on every click back
+    // into the window and each time re-downloaded every table.
     var _lastResyncAt = 0;
     function resyncAllIfStale() {
       var now = Date.now();
-      if (now - _lastResyncAt < 4000) return;
+      if (now - _lastResyncAt < 30000) return;
       _lastResyncAt = now;
-      refreshCollection('taaza_orders', { sortByCreatedAtDesc: true, preserveScreenshot: true });
-      refreshCollection('taaza_qr_orders');
-      refreshCollection('taaza_reservations', { sortByCreatedAtDesc: true, preserveScreenshot: true });
-      // Daily sales is the biggest and fastest-growing table and its
-      // history never changes — catch up only on rows changed since we
-      // last saw them, never the whole log.
-      refreshCollectionSince('taaza_daily_sales', { sortByCreatedAtDesc: true });
+      syncCollection('taaza_orders', { sortByCreatedAtDesc: true, preserveScreenshot: true });
+      syncCollection('taaza_qr_orders');
+      syncCollection('taaza_reservations', { sortByCreatedAtDesc: true, preserveScreenshot: true });
+      syncCollection('taaza_daily_sales', { sortByCreatedAtDesc: true });
       refreshTableOrders();
-      db.from('taaza_sync').select('key,data').then(function (res) {
-        if (res.error) { console.error('[Taaza] taaza_sync resync error:', res.error); return; }
-        (res.data || []).forEach(function (row) {
-          if (ADMIN_SYNC_KEYS.indexOf(row.key) === -1) return;
-          applyLocal(row.key, JSON.stringify(row.data || []));
-        });
-      }).catch(function (e) { console.error('[Taaza] taaza_sync resync error:', e); });
+      syncAdminKeys();
     }
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'visible') resyncAllIfStale();
     });
-    window.addEventListener('focus', resyncAllIfStale);
     window.addEventListener('online', resyncAllIfStale);
 
     // Realtime channel health — every .subscribe() below reports its
@@ -1154,6 +1223,7 @@
     function _finishSourceSwitch() {
       try { _origSetItem.call(localStorage, DATA_SOURCE_KEY, _currentSource); } catch (e) {}
       _hydrationBlocked = false;
+      _resetCursors();
       var bar = document.getElementById('taazaNewDbBar');
       if (bar) bar.remove();
       _lastResyncAt = 0;
@@ -1239,19 +1309,20 @@
 
       // -- Admin sync keys (menu, staff, guests, etc.) --
       var SYNC_KEYS = ADMIN_SYNC_KEYS;
-      function syncKeyDefault() { return []; }
-      db.from('taaza_sync').select('key,data').then(function (res) {
-        if (res.error) { console.error('[Taaza] taaza_sync fetch error:', res.error); return; }
-        (res.data || []).forEach(function (row) {
-          if (SYNC_KEYS.indexOf(row.key) === -1) return;
-          applyLocal(row.key, JSON.stringify(row.data || syncKeyDefault(row.key)));
-        });
-      });
+      syncAdminKeys();
       db.channel('taaza_sync_changes')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'taaza_sync' }, function (payload) {
           var row = payload.new;
           if (!row || SYNC_KEYS.indexOf(row.key) === -1) return;
-          applyLocal(row.key, JSON.stringify(row.data || syncKeyDefault(row.key)));
+          // A very large row can arrive without its data: fetch just that
+          // key instead of writing an empty list over the local copy.
+          if (row.data === undefined || row.data === null) {
+            db.from('taaza_sync').select('key,data,updated_at').eq('key', row.key).maybeSingle().then(function (r) {
+              if (!r.error && r.data) _applySyncKey(r.data);
+            });
+            return;
+          }
+          _applySyncKey(row);
         })
         .subscribe(_onChannelStatus('taaza_sync'));
 
@@ -1260,7 +1331,7 @@
       // from the realtime payload (fallback to a full refetch only if a
       // payload can't be applied). Previously each change re-downloaded
       // the whole table on every open admin tab.
-      refreshCollection('taaza_orders', { sortByCreatedAtDesc: true, preserveScreenshot: true });
+      syncCollection('taaza_orders', { sortByCreatedAtDesc: true, preserveScreenshot: true });
       db.channel('taaza_orders_changes')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'taaza_orders' },
           function (payload) {
@@ -1271,7 +1342,7 @@
         .subscribe(_onChannelStatus('taaza_orders'));
 
       // -- QR table orders --
-      refreshCollection('taaza_qr_orders');
+      syncCollection('taaza_qr_orders');
       db.channel('taaza_qr_orders_changes')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'taaza_qr_orders' },
           function (payload) {
@@ -1281,7 +1352,7 @@
         .subscribe(_onChannelStatus('taaza_qr_orders'));
 
       // -- Reservations --
-      refreshCollection('taaza_reservations', { sortByCreatedAtDesc: true, preserveScreenshot: true });
+      syncCollection('taaza_reservations', { sortByCreatedAtDesc: true, preserveScreenshot: true });
       db.channel('taaza_reservations_changes')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'taaza_reservations' },
           function (payload) {
@@ -1293,7 +1364,7 @@
 
       // -- Daily sales (per-station billing log; kept in COLLECTION_KEYS,
       //    not ADMIN_SYNC_KEYS — see the comment there) --
-      refreshCollection('taaza_daily_sales', { sortByCreatedAtDesc: true });
+      syncCollection('taaza_daily_sales', { sortByCreatedAtDesc: true });
       db.channel('taaza_daily_sales_changes')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'taaza_daily_sales' },
           function (payload) {

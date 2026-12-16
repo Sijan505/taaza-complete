@@ -538,6 +538,7 @@ function connect() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'taaza_reservations' }, function (p) {
         if (p.eventType === 'DELETE') delete reservations[p.old.id];
         else if (p.new && p.new.data) reservations[p.new.id] = Object.assign({}, p.new.data, { id: p.new.data.id || p.new.id });
+        resMirrorChange(p);
         onReservationsChanged(p.eventType === 'DELETE' ? p.old.id : p.new.id);
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'taaza_daily_sales' }, function (p) {
@@ -545,32 +546,68 @@ function connect() {
         else upsertBill(p.new.id, p.new.data);
         if (route === 'bills') renderBillsList();
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'taaza_sync' }, function (p) {
+      /* Only the settings keys this app uses: the ledger, loyalty, guests,
+         expenses… are 50–250 KB each and used to be pushed to every phone
+         on every save (Supabase data-transfer quota). */
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'taaza_sync',
+            filter: 'key=in.(taaza_menu_items,taaza_swim_tickets,taaza_outside_orders,taaza_dinein_settings)' }, function (p) {
         if (!p.new) return;
-        if (p.new.key === 'taaza_menu_items') setMenu(p.new.data);
+        if (p.new.key === 'taaza_menu_items' && Array.isArray(p.new.data)) { setMenu(p.new.data); noteVer(p.new); }
         if (p.new.key === 'taaza_swim_tickets') { staleRoomBills(); roomBillsChanged(); }
         if (p.new.key === OUT_KEY && billsDate) {
           /* a very large row can arrive without its data — re-read it then */
           if (Array.isArray(p.new.data)) { setCounterAll(p.new.data); refreshCounterView(); }
           else if (counterOnScreen()) loadCounter();
         }
-        if (p.new.key === 'taaza_dinein_settings') settings = Object.assign({ taxPercent: 0 }, p.new.data || {});
+        if (p.new.key === 'taaza_dinein_settings' && p.new.data) { settings = Object.assign({ taxPercent: 0 }, p.new.data); settingsLoaded = true; noteVer(p.new); }
       })
       .subscribe();
   }
   refreshAll();
 }
 
-var _lastRefresh = 0;
-function refreshAll() {
-  if (!sbc || Date.now() - _lastRefresh < 3000) return;
-  _lastRefresh = Date.now();
-  sbc.from('taaza_sync').select('key,data').in('key', ['taaza_menu_items', 'taaza_dinein_settings']).then(function (r) {
-    (r.data || []).forEach(function (row) {
-      if (row.key === 'taaza_menu_items') setMenu(row.data);
-      else settings = Object.assign({ taxPercent: 0 }, row.data || {});
+/* ---- Saving data transfer ----
+   Menu and settings: ask only for their updated_at, download the data
+   only when it changed. Reservations: kept on the phone and topped up
+   with just the rows changed since last time. Both used to be downloaded
+   in full every time the app was opened or the phone unlocked. */
+var VER_KEY = 'taaza_staff_versions';
+var RES_CACHE = 'taaza_staff_res_cache';
+var settingsLoaded = false;
+var _ver = (function () {
+  try { var c = JSON.parse(localStorage.getItem(VER_KEY) || 'null');
+        return (c && c.src === TAAZA_SUPABASE_CONFIG.url && c.t) ? c.t : {}; } catch (e) { return {}; }
+}());
+function noteVer(row) {
+  if (!row || !row.key || !row.updated_at) return;
+  _ver[row.key] = row.updated_at;
+  try { localStorage.setItem(VER_KEY, JSON.stringify({ src: TAAZA_SUPABASE_CONFIG.url, t: _ver })); } catch (e) {}
+}
+function refreshMenuAndSettings() {
+  var KEYS = ['taaza_menu_items', 'taaza_dinein_settings'];
+  sbc.from('taaza_sync').select('key,updated_at').in('key', KEYS).then(function (r) {
+    if (r.error) return;
+    var changed = (r.data || []).filter(function (row) {
+      if (row.key === 'taaza_menu_items' && !menu.length) return true;
+      if (row.key === 'taaza_dinein_settings' && !settingsLoaded) return true;
+      return row.updated_at !== _ver[row.key];
+    }).map(function (row) { return row.key; });
+    if (!changed.length) return;
+    sbc.from('taaza_sync').select('key,data,updated_at').in('key', changed).then(function (r2) {
+      (r2.data || []).forEach(function (row) {
+        if (row.key === 'taaza_menu_items') setMenu(row.data);
+        else { settings = Object.assign({ taxPercent: 0 }, row.data || {}); settingsLoaded = true; }
+        noteVer(row);
+      });
     });
   });
+}
+
+var _lastRefresh = 0;
+function refreshAll() {
+  if (!sbc || Date.now() - _lastRefresh < 15000) return;
+  _lastRefresh = Date.now();
+  refreshMenuAndSettings();
   sbc.from('taaza_tables').select('id,data').then(function (r) {
     if (r.error) return;
     tables = {}; (r.data || []).forEach(function (row) { tables[row.id] = row.data; });
@@ -1891,14 +1928,68 @@ function fetchAll(table, build) {
   return page(0);
 }
 var _resLoading = false;
+/* Server copy of every reservation (id -> data), saved on the phone with
+   the newest updated_at seen. `reservations` is rebuilt from it after
+   each load, so a local change the database refused is still undone. */
+var resMirror = null, resCursor = '';
+function resCacheLoad() {
+  try {
+    var c = JSON.parse(localStorage.getItem(RES_CACHE) || 'null');
+    if (c && c.src === TAAZA_SUPABASE_CONFIG.url && c.rows && c.cursor) { resMirror = c.rows; resCursor = c.cursor; }
+  } catch (e) {}
+}
+function resCacheSave() {
+  if (!resMirror) return;
+  try { localStorage.setItem(RES_CACHE, JSON.stringify({ src: TAAZA_SUPABASE_CONFIG.url, cursor: resCursor, rows: resMirror })); } catch (e) {}
+}
+function resBump(rows) {
+  rows.forEach(function (r) { if (r && r.updated_at && r.updated_at > resCursor) resCursor = r.updated_at; });
+}
+function resApply() {
+  var next = {};
+  Object.keys(resMirror).forEach(function (id) { var d = resMirror[id]; next[id] = Object.assign({}, d, { id: d.id || id }); });
+  reservations = next; resLoaded = true;
+  onReservationsChanged(null);
+}
+function resMirrorChange(p) {
+  if (!resMirror) return;
+  if (p.eventType === 'DELETE') { if (p.old && p.old.id != null) delete resMirror[p.old.id]; }
+  else if (p.new && p.new.data) { resMirror[p.new.id] = p.new.data; resBump([p.new]); }
+  resCacheSave();
+}
 function loadReservations() {
   if (!sbc || _resLoading) return;
   _resLoading = true;
-  fetchAll('taaza_reservations', function () { return sbc.from('taaza_reservations').select('id,data').order('id'); }).then(function (rows) {
-    var next = {};
-    rows.forEach(function (row) { if (row.data) next[row.id] = Object.assign({}, row.data, { id: row.data.id || row.id }); });
-    reservations = next; resLoaded = true; _resLoading = false;
-    onReservationsChanged(null);
+  if (!resMirror) resCacheLoad();
+  var full = !resMirror;
+  if (!full && !resLoaded) resApply();               /* show the saved copy at once */
+  var from = full ? null : new Date(new Date(resCursor).getTime() - 120000).toISOString();
+  fetchAll('taaza_reservations', function () {
+    var q = sbc.from('taaza_reservations').select('id,data,updated_at');
+    if (from) q = q.gt('updated_at', from);
+    return q.order('id');
+  }).then(function (rows) {
+    if (full) { resMirror = {}; resCursor = ''; }
+    rows.forEach(function (row) { if (row.data) resMirror[row.id] = row.data; });
+    resBump(rows);
+    if (full) return true;
+    /* Deleted on another device? A row count is cheap; only on a
+       mismatch fetch the id list. */
+    return sbc.from('taaza_reservations').select('id', { count: 'exact', head: true }).then(function (c) {
+      if (c.error || c.count == null || c.count === Object.keys(resMirror).length) return true;
+      return fetchAll('taaza_reservations', function () { return sbc.from('taaza_reservations').select('id').order('id'); }).then(function (ids) {
+        var on = {};
+        ids.forEach(function (r) { on[r.id] = true; });
+        Object.keys(resMirror).forEach(function (id) { if (!on[id]) delete resMirror[id]; });
+        if (ids.some(function (r) { return !resMirror[r.id]; })) { resMirror = null; return false; }   /* out of step: start over */
+        return true;
+      });
+    });
+  }).then(function (ok) {
+    _resLoading = false;
+    if (!ok) { loadReservations(); return; }
+    resCacheSave();
+    resApply();
   }).catch(function (e) { _resLoading = false; console.error('[Taaza] reservations load failed', e); });
 }
 function onReservationsChanged(id) {
@@ -2734,6 +2825,6 @@ if (restoreLogin()) startApp();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/js/supabase-config.js?v=4"></script>
-<script src="/js/supabase-sync.js?v=6"></script>
+<script src="/js/supabase-sync.js?v=7"></script>
 </body>
 </html>

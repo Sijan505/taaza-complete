@@ -112,7 +112,8 @@ alter publication supabase_realtime add table taaza_daily_sales;
 alter publication supabase_realtime add table taaza_tables;
 
 -- ------------------------------------------------------------
--- Keep updated_at current on every UPDATE.
+-- Keep updated_at current on every INSERT and UPDATE (server clock, so
+-- a device with a wrong clock can't hide a row from catch-up pulls).
 -- The client now does incremental "give me rows changed since X" pulls
 -- (updated_at based) instead of re-downloading whole tables on a timer,
 -- which is what was exhausting the egress quota. Without this trigger,
@@ -137,7 +138,7 @@ begin
   ] loop
     execute format('drop trigger if exists trg_touch_updated_at on %I', t);
     execute format(
-      'create trigger trg_touch_updated_at before update on %I
+      'create trigger trg_touch_updated_at before insert or update on %I
          for each row execute function taaza_touch_updated_at()', t);
   end loop;
 end $$;
