@@ -7,7 +7,7 @@
     <link rel="icon" href="/images/logo-dark.png" type="image/png">
     <!-- Installable staff app (PWA): "Add to Home Screen" on Android / iPhone -->
     <link rel="manifest" href="/admin.webmanifest">
-    <meta name="theme-color" content="#1e3a2a">
+    <meta name="theme-color" content="#173A2E">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Taaza Admin">
@@ -15,7 +15,7 @@
     <link rel="apple-touch-icon" href="/images/app/icon-180.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/css/style.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <style>
@@ -720,9 +720,318 @@
         /* ── Delivery Orders ── */
         .orders-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:16px; }
         .orders-grid .order-box { margin-bottom:0; }
+
+        /* ══════════════════════════════════════════════════════════════
+           THEME "MARIGOLD & PINE" (2026-12)
+           Look only: colours, type, spacing. Screen only, so printed
+           bills and receipts are untouched. Pine for structure, leaf for
+           money in, one marigold accent for "you are here", and a thin
+           prayer-flag band across the top of the app bar.
+           ══════════════════════════════════════════════════════════════ */
+        @media screen {
+        :root {
+            --pine:      #173A2E;
+            --pine-2:    #22503F;
+            --leaf:      #2E7D57;
+            --leaf-bg:   #EAF4EE;
+            --paper:     #F4F6F3;
+            --card:      #FFFFFF;
+            --line:      #DCE3DD;
+            --line-soft: #E9EEEA;
+            --ink:       #15241D;
+            --ink-2:     #55655D;
+            --ink-3:     #8A978F;
+            --marigold:  #E8A33D;
+            --marigold-bg: #FDF4E3;
+            --rh-red:    #C0392B;
+            --font-ui:   'Schibsted Grotesk', 'Segoe UI', system-ui, sans-serif;
+
+            /* Remap the site palette (css/style.css) for this page only, so
+               every var(--green)/var(--gold) inside the panel follows suit. */
+            --primary: var(--pine); --primary-light: var(--pine-2); --primary-deep: #0F271F;
+            --accent: var(--marigold); --accent-light: #F0BC67;
+            --dark: var(--pine); --text-main: var(--ink); --text-muted: var(--ink-2);
+            --sand: var(--paper); --ivory: var(--paper); --cream: #FFFFFF;
+            --border: var(--line); --border-light: var(--line-soft);
+            --gold-pale: var(--marigold-bg);
+            --ink-soft: var(--ink-2); --ink-faint: var(--ink-3);
+            --mid: var(--ink-2); --light-mid: var(--ink-3);
+            --chrome-dark: var(--pine);
+            --success: var(--leaf); --success-bg: var(--leaf-bg); --success-border: #A9D3BB;
+            --danger: var(--rh-red); --danger-bg: #FBECEA; --danger-border: #F0C3BD;
+            --warning: #B26B0B; --warning-bg: var(--marigold-bg); --warning-border: #F3D29B;
+            --info: #2E6DA4; --info-bg: #EAF1F8; --info-border: #BCD3E8;
+            --accent-purple: #6B4FA0;
+            --shadow-sm: none; --shadow-md: 0 10px 30px rgba(21,36,29,.10); --shadow-lg: 0 24px 60px rgba(21,36,29,.18);
+        }
+
+        body { background: var(--paper); font-family: var(--font-ui); color: var(--ink-2); }
+        #adminMain, #adminMain button, #adminMain input, #adminMain select, #adminMain textarea,
+        .admin-login-overlay, .admin-login-overlay button, .admin-login-overlay input { font-family: var(--font-ui) !important; }
+        #adminMain h1, #adminMain h2, #adminMain h3, #adminMain h4, #adminMain h5 { font-family: var(--font-ui) !important; }
+        #adminMain *:focus-visible { outline: 2px solid var(--leaf) !important; outline-offset: 2px; }
+
+        /* ── Login ── */
+        .admin-login-overlay { background: var(--pine) !important; }
+        .admin-login-overlay::before {
+            content: ''; position: fixed; left: 0; right: 0; top: 0; height: 4px;
+            background: linear-gradient(90deg, #2B6CB0 0 20%, #F4F6F3 20% 40%, #C0392B 40% 60%, #2E7D57 60% 80%, #E8B53D 80% 100%);
+        }
+        .login-box { border-radius: 16px !important; box-shadow: 0 30px 80px rgba(0,0,0,.35) !important; padding: 44px 40px 36px !important; }
+        .login-box::before { display: none !important; }
+        .login-logo { border: 1px solid var(--line) !important; box-shadow: none !important; }
+        .login-box h2 { font-family: var(--font-ui) !important; font-weight: 800 !important; color: var(--ink) !important; letter-spacing: -0.02em; }
+        .login-form input[type="password"] { border: 1.5px solid var(--line) !important; background: #fff !important; }
+        .login-form input[type="password"]:focus { border-color: var(--leaf) !important; box-shadow: 0 0 0 4px rgba(46,125,87,.15) !important; }
+        .login-btn { background: var(--pine) !important; color: #fff !important; letter-spacing: 0 !important; font-weight: 700 !important; }
+        .login-btn:hover { background: var(--pine-2) !important; box-shadow: none !important; }
+
+        /* ── App bar: one slim pine bar (the public-site navbar is hidden) ── */
+        #adminMain > .navbar { display: none !important; }
+        .admin-hero {
+            position: relative;
+            background: var(--pine) !important;
+            border-bottom: 0 !important;
+            padding: 0 24px 0 20px !important;
+            min-height: 58px; box-sizing: border-box;
+        }
+        .admin-hero::before {
+            content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px;
+            background: linear-gradient(90deg, #2B6CB0 0 20%, #F4F6F3 20% 40%, #C0392B 40% 60%, #2E7D57 60% 80%, #E8B53D 80% 100%);
+        }
+        .admin-hero h1 {
+            display: flex; align-items: center; gap: 12px;
+            font-size: 1rem !important; font-weight: 700 !important; letter-spacing: -0.01em !important;
+            color: #fff !important; opacity: 1 !important; font-family: var(--font-ui) !important;
+        }
+        .admin-hero h1::before {
+            content: ''; width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%;
+            background: #fff url('/images/logo-dark.png') center/cover no-repeat;
+            box-shadow: 0 0 0 2px rgba(255,255,255,.15);
+        }
+        .admin-hero p, #adminHeroSub { color: rgba(255,255,255,.72) !important; font-size: .84rem !important; gap: 12px !important; }
+        #adminHeroSub strong { color: #fff !important; font-weight: 600; }
+        #adminHeroSub button {
+            background: transparent !important; color: #fff !important;
+            border: 1px solid rgba(255,255,255,.3) !important; border-radius: 8px !important;
+            padding: 6px 14px !important; font-size: .8rem !important; font-weight: 600 !important; margin-left: 4px !important;
+        }
+        #adminHeroSub button:hover { background: rgba(255,255,255,.1) !important; }
+
+        /* ── Layout ── */
+        /* clip (not hidden) so the sidebar can stay pinned while the page scrolls */
+        #adminMain { overflow-x: clip !important; }
+        .admin-layout { min-height: calc(100vh - 58px) !important; background: var(--paper); }
+        @media (min-width: 769px) { .admin-layout { grid-template-columns: 240px minmax(0, 1fr) !important; } }
+
+        /* ── Sidebar: light, quiet, icon + label ── */
+        .admin-sidebar {
+            background: #fff !important; border-right: 1px solid var(--line) !important;
+            padding: 14px 12px 40px !important; height: 100vh !important;
+            scrollbar-color: var(--line) transparent !important;
+        }
+        .admin-sidebar::-webkit-scrollbar-thumb { background: var(--line) !important; }
+        .admin-sidebar h3 {
+            color: var(--ink-3) !important; font-size: .74rem !important; font-weight: 600 !important;
+            letter-spacing: 0 !important; text-transform: none !important;
+            padding: 18px 10px 6px !important; font-family: var(--font-ui) !important;
+        }
+        .admin-sidebar h3.first { padding-top: 4px !important; }
+        .sidebar-link {
+            display: flex !important; align-items: center !important; gap: 10px !important;
+            padding: 8px 10px !important; margin: 1px 0 !important; border-radius: 8px !important;
+            border-left: 0 !important; font-size: .9rem !important; font-weight: 500 !important;
+            color: var(--ink-2) !important; position: relative; transition: background .12s, color .12s !important;
+        }
+        .sidebar-link .sb-ico { width: 18px; height: 18px; flex-shrink: 0; color: var(--ink-3); }
+        .sidebar-link:hover { background: var(--paper) !important; color: var(--ink) !important; }
+        .sidebar-link:hover .sb-ico { color: var(--ink-2); }
+        .sidebar-link.active { background: var(--leaf-bg) !important; color: var(--pine) !important; font-weight: 650 !important; }
+        .sidebar-link.active .sb-ico { color: var(--leaf); }
+        .sidebar-link.active::before {
+            content: ''; position: absolute; left: -12px; top: 7px; bottom: 7px; width: 3px;
+            border-radius: 0 3px 3px 0; background: var(--marigold);
+        }
+        .sidebar-link .notification-badge { margin-left: auto !important; }
+        .sidebar-site-link { margin-top: 18px !important; border-top: 1px solid var(--line-soft); border-radius: 0 !important; padding-top: 14px !important; }
+        .notification-badge {
+            background: var(--rh-red) !important; color: #fff !important; border-radius: 999px !important;
+            font-weight: 700 !important; font-family: var(--font-ui) !important;
+        }
+
+        /* ── Content ── */
+        .admin-content { background: var(--paper) !important; padding: 28px 36px 48px !important; }
+        .admin-section-title {
+            font-size: 1.5rem !important; font-weight: 800 !important; color: var(--ink) !important;
+            letter-spacing: -0.025em !important; border-bottom: 0 !important;
+            padding-bottom: 0 !important; margin-bottom: 20px !important; line-height: 1.2 !important;
+        }
+        .dash-page-header .admin-section-title { margin-bottom: 0 !important; }
+        .dash-date-line { color: var(--ink-3) !important; font-size: .86rem !important; margin-top: 4px !important; }
+
+        /* Cards: hairline, flat, one radius for containers */
+        .admin-card {
+            border-radius: 12px !important; border: 1px solid var(--line) !important;
+            box-shadow: none !important; padding: 22px 24px !important;
+        }
+        .admin-card h3 {
+            font-size: .95rem !important; font-weight: 700 !important; color: var(--ink) !important;
+            text-transform: none !important; letter-spacing: -0.005em !important; margin-bottom: 14px !important;
+        }
+
+        /* Figures: one colour, colour only when it means something */
+        .stat-card {
+            border-radius: 12px !important; border: 1px solid var(--line) !important;
+            border-top: 1px solid var(--line) !important; box-shadow: none !important;
+            text-align: left !important; padding: 16px 18px !important;
+        }
+        .stat-card:hover { transform: none !important; box-shadow: none !important; border-color: #C9D3CB !important; }
+        .stat-card .stat-num { font-size: 1.6rem !important; font-weight: 750 !important; color: var(--ink) !important; letter-spacing: -0.03em !important; }
+        .stat-card .stat-label { text-transform: none !important; letter-spacing: 0 !important; font-size: .82rem !important; font-weight: 500 !important; color: var(--ink-2) !important; }
+        .stat-card-online .stat-num { color: var(--leaf) !important; }
+        .stat-card-danger .stat-num { color: var(--rh-red) !important; }
+
+        .dash-kpi-grid { gap: 12px !important; }
+        /* Today's revenue leads: a double-height tile, the six other figures beside it. */
+        @media (min-width: 1100px) {
+            .dash-kpi-grid { grid-template-columns: 1.25fr 1fr 1fr 1fr !important; }
+            .dash-kpi-card.dash-kpi-gold { grid-row: span 2; align-items: flex-end !important; background: var(--pine) !important; border-color: var(--pine) !important; padding: 22px 24px !important; }
+            .dash-kpi-card.dash-kpi-gold .dash-kpi-num { color: #fff !important; font-size: 2.6rem !important; }
+            .dash-kpi-card.dash-kpi-gold .dash-kpi-label { color: rgba(255,255,255,.75) !important; font-size: .9rem !important; }
+            .dash-kpi-card.dash-kpi-gold .dash-kpi-body * { color: rgba(255,255,255,.75) !important; }
+            .dash-kpi-card.dash-kpi-gold .dash-kpi-num { color: #fff !important; }
+            .dash-kpi-card.dash-kpi-gold:hover { border-color: var(--pine) !important; background: var(--pine-2) !important; }
+        }
+        .dash-kpi-card {
+            border-radius: 12px !important; border: 1px solid var(--line) !important; box-shadow: none !important;
+            padding: 18px 20px !important;
+        }
+        .dash-kpi-card:hover { transform: none !important; box-shadow: none !important; border-color: #C9D3CB !important; }
+        .dash-kpi-icon { display: none !important; }
+        .dash-kpi-num { font-size: 1.75rem !important; font-weight: 750 !important; color: var(--ink) !important; letter-spacing: -0.035em !important; }
+        .dash-kpi-label { text-transform: none !important; letter-spacing: 0 !important; font-size: .84rem !important; font-weight: 500 !important; color: var(--ink-2) !important; margin-top: 2px !important; }
+        /* Colour only where it means money in (revenue) or money owed (balance due). */
+        .dash-kpi-num { color: var(--ink) !important; }
+        .dash-kpi-gold .dash-kpi-num { color: var(--leaf) !important; }
+        .dash-kpi-red[onclick*="reservations"] .dash-kpi-num { color: var(--rh-red) !important; }
+
+        .dash-hdr-btn {
+            background: #fff !important; color: var(--ink) !important; border: 1px solid var(--line) !important;
+            border-radius: 8px !important; font-weight: 600 !important; padding: 8px 14px !important;
+        }
+        .dash-hdr-btn:hover { opacity: 1 !important; border-color: #BFCBC2 !important; background: var(--paper) !important; }
+        .dash-quick-btn { background: #fff !important; border: 1px solid var(--line) !important; border-radius: 10px !important; color: var(--ink) !important; font-weight: 600 !important; }
+        .dash-quick-btn:hover { background: var(--paper) !important; transform: none !important; border-color: #BFCBC2 !important; }
+        .dqb-icon { background: var(--paper) !important; color: var(--ink) !important; border-radius: 8px !important; }
+        .dash-activity-row { border-bottom-color: var(--line-soft) !important; }
+        .dash-activity-text { color: var(--ink) !important; }
+        .dash-activity-amt { color: var(--leaf) !important; }
+        .dash-ghost-btn { border: 1px solid var(--line) !important; color: var(--ink-2) !important; border-radius: 8px !important; }
+
+        /* Tables */
+        .items-table th {
+            background: var(--paper) !important; color: var(--ink-2) !important;
+            text-transform: none !important; letter-spacing: 0 !important; font-size: .8rem !important; font-weight: 600 !important;
+            border-bottom: 1px solid var(--line) !important; font-family: var(--font-ui) !important;
+        }
+        .items-table td { border-bottom: 1px solid var(--line-soft) !important; color: var(--ink) !important; }
+        .items-table tr:hover td { background: #FAFBF9 !important; }
+
+        /* Buttons: pine = do it, white = secondary, red only for destructive */
+        .admin-submit-btn {
+            background: var(--pine) !important; color: #fff !important; border-radius: 8px !important;
+            font-weight: 650 !important; letter-spacing: 0 !important; box-shadow: none !important;
+        }
+        .admin-submit-btn:hover { background: var(--pine-2) !important; box-shadow: none !important; transform: none !important; }
+        .admin-submit-btn.green { background: var(--leaf) !important; }
+        .ds-preset-btn, .ds-action-btn, .tbl-pay-method {
+            background: #fff !important; border: 1px solid var(--line) !important; color: var(--ink) !important;
+            border-radius: 8px !important; font-weight: 600 !important; font-family: var(--font-ui) !important;
+        }
+        .ds-preset-btn:hover, .ds-action-btn:hover, .tbl-pay-method:hover { border-color: #BFCBC2 !important; background: var(--paper) !important; }
+        .ds-preset-btn.active, .tbl-pay-method.selected {
+            background: var(--pine) !important; border-color: var(--pine) !important; color: #fff !important;
+        }
+        .ds-filter-input, .tbl-input, .bk-input, .tbl-item-note, .tbl-calc-row input {
+            border: 1px solid var(--line) !important; border-radius: 8px !important; font-family: var(--font-ui) !important;
+        }
+        .tbl-input:focus, .ds-filter-input:focus, .bk-input:focus { border-color: var(--leaf) !important; box-shadow: 0 0 0 3px rgba(46,125,87,.14) !important; outline: none !important; }
+        .bk-btn-primary { background: var(--pine) !important; }
+        .bk-btn-ghost { background: #fff !important; border: 1px solid var(--line) !important; color: var(--ink) !important; }
+
+        /* Forms */
+        .admin-form label, .tbl-field-label, .walkin-section-label {
+            text-transform: none !important; letter-spacing: 0 !important; font-size: .82rem !important;
+            font-weight: 600 !important; color: var(--ink-2) !important;
+        }
+        .admin-form input, .admin-form select, .admin-form textarea { border: 1px solid var(--line) !important; }
+        .admin-form input:focus, .admin-form select:focus, .admin-form textarea:focus { border-color: var(--leaf) !important; box-shadow: 0 0 0 3px rgba(46,125,87,.14) !important; }
+
+        /* Dine In */
+        .tbl-stat-chip { border: 1px solid var(--line) !important; border-radius: 12px !important; text-align: left !important; padding: 14px 16px !important; }
+        .tbl-stat-num { font-size: 1.4rem !important; font-weight: 750 !important; color: var(--ink) !important; }
+        .tbl-stat-label { text-transform: none !important; letter-spacing: 0 !important; font-size: .8rem !important; font-weight: 500 !important; color: var(--ink-2) !important; }
+        .tbl-card { border: 1px solid var(--line) !important; border-radius: 12px !important; box-shadow: none !important; }
+        .tbl-card:hover { transform: none !important; box-shadow: none !important; border-color: #BFCBC2 !important; }
+        .tbl-card.is-active { border-color: var(--pine) !important; box-shadow: 0 0 0 2px var(--pine) !important; }
+        .tbl-card-icon { display: none !important; }
+        .tbl-card-num { font-size: 1.25rem !important; font-weight: 800 !important; letter-spacing: -0.02em; margin: 2px 0 8px !important; }
+        .tbl-card-status { text-transform: none !important; letter-spacing: 0 !important; font-size: .74rem !important; font-weight: 600 !important; }
+        .tbl-card-status.empty { background: var(--leaf-bg) !important; color: var(--leaf) !important; }
+        .tbl-card-status.occupied { background: #FBECEA !important; color: var(--rh-red) !important; }
+        .tbl-card-status.billing { background: var(--marigold-bg) !important; color: #B26B0B !important; }
+        .tbl-panel-head { border-bottom-color: var(--line-soft) !important; }
+        .tbl-panel-title { color: var(--ink) !important; }
+        .tbl-total-box { background: var(--paper) !important; border: 1px solid var(--line) !important; }
+        .tbl-total-val { color: var(--ink) !important; font-weight: 800 !important; }
+        .tbl-print-btn { background: var(--marigold) !important; color: var(--ink) !important; border-radius: 8px !important; }
+        .tbl-print-btn:hover { background: #F0B154 !important; box-shadow: none !important; }
+        .tbl-update-btn { background: var(--pine) !important; border-radius: 8px !important; }
+        .tbl-update-btn:hover { background: var(--pine-2) !important; box-shadow: none !important; }
+        .tbl-qty-btn { border-color: var(--line) !important; }
+
+        /* Daily sales */
+        .ds-dept-card { border: 1px solid var(--line) !important; box-shadow: none !important; }
+        .ds-dept-card:hover { box-shadow: none !important; border-color: #BFCBC2 !important; }
+        .ds-dept-card.active { border-color: var(--pine) !important; box-shadow: 0 0 0 1px var(--pine) !important; }
+        .ds-bar-track { background: var(--line-soft) !important; }
+        .ds-bar-fill { background: var(--leaf) !important; }
+
+        /* Wide tables scroll inside their card instead of running off the page */
+        #adminMain .admin-card > div:has(> table), #adminMain .admin-card > div:has(> .items-table) { overflow-x: auto; }
+
+        /* Labels that were forced to ALL CAPS read in sentence case */
+        #adminMain [style*="text-transform:uppercase"], #adminMain [style*="text-transform: uppercase"] {
+            text-transform: none !important; letter-spacing: 0 !important;
+        }
+
+        /* Backup & storage meter */
+        .bk-meter { background: var(--line-soft) !important; height: 12px !important; }
+
+        /* Mobile */
+        @media (max-width: 768px) {
+            .admin-hero { min-height: 52px; padding: 0 14px !important; }
+            #adminHeroSub { font-size: .78rem !important; gap: 8px !important; white-space: nowrap; }
+            #adminHeroSub button { display: none !important; } /* the mobile bar below has its own Logout */
+            .admin-mobile-nav button { border-radius: 10px !important; }
+            .admin-hero h1::before { width: 28px; height: 28px; }
+            .admin-mobile-nav { background: #fff !important; border-bottom: 1px solid var(--line) !important; }
+            .admin-mobile-nav select {
+                background-color: #fff !important; color: var(--ink) !important; border: 1px solid var(--line) !important;
+                border-radius: 10px !important; font-weight: 600 !important;
+            }
+            .admin-content { padding: 16px !important; background: var(--paper) !important; }
+            .admin-section-title { font-size: 1.25rem !important; }
+            .admin-card { padding: 16px !important; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #adminMain * { transition: none !important; animation: none !important; }
+        }
+        } /* end @media screen */
     </style>
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><symbol id="ico-dashboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="9" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5" rx="1.5"/><rect x="13.5" y="11" width="7.5" height="10" rx="1.5"/><rect x="3" y="15" width="7.5" height="6" rx="1.5"/></symbol><symbol id="ico-reservations" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M7.5 14h3M7.5 17h6"/></symbol><symbol id="ico-qrOrders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20.5h.01M17.5 20.5H21V17"/></symbol><symbol id="ico-roomOrders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19V6M3 13h18v6M21 13v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="10.5" r="2"/></symbol><symbol id="ico-orders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6l-2-6h-4M15 6h2.5l3 8.5M6 14l3-3"/></symbol><symbol id="ico-tableBills" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 21V3c-2.2 1.2-3.5 3.6-3.5 7v3H17"/></symbol><symbol id="ico-swimTickets" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5M2 19.5c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5M8 11V5a2 2 0 0 1 4 0M16 11V5a2 2 0 0 0-4 0M8 8h8"/></symbol><symbol id="ico-outsideOrder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/></symbol><symbol id="ico-otherServices" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol><symbol id="ico-menuItems" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h11.5A2.5 2.5 0 0 1 19 6v14.5H6.5A1.5 1.5 0 0 1 5 19z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/></symbol><symbol id="ico-stock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"/></symbol><symbol id="ico-dailySales" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><rect x="5" y="11" width="3" height="7" rx=".8"/><rect x="10.5" y="6" width="3" height="12" rx=".8"/><rect x="16" y="13.5" width="3" height="4.5" rx=".8"/></symbol><symbol id="ico-expenses" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 11.5h6M9 15h3"/></symbol><symbol id="ico-guests" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></symbol><symbol id="ico-staff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6M3 12h18"/></symbol><symbol id="ico-ledger" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M9 8h7M9 11.5h4"/></symbol><symbol id="ico-loyalty" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.8-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.8z"/></symbol><symbol id="ico-reviews" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/></symbol><symbol id="ico-auditLog" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 10.5h5M10.5 8v5"/></symbol><symbol id="ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol><symbol id="ico-backup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="8" ry="2.5"/><path d="M4 5.5v13c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-13M4 12c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5"/></symbol><symbol id="ico-website" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z"/></symbol></svg>
 
 <!-- ===== LOGIN OVERLAY ===== -->
 <div id="adminLogin" class="admin-login-overlay">
@@ -825,38 +1134,39 @@
 
         <!-- Sidebar -->
         <aside class="admin-sidebar">
-            <h3 class="first">OPERATIONS</h3>
-            <a href="#" class="sidebar-link active" onclick="return showTab('dashboard', this)">&#x1F4CA; Dashboard</a>
-            <a href="#" class="sidebar-link" onclick="return showTab('reservations', this)">&#x1F4CB; Reservations <span id="adminNotifReservations" class="notification-badge" style="display:none">0</span></a>
-            <a href="#" class="sidebar-link" onclick="return showTab('qrOrders', this)">&#x1F4F1; QR Table Orders <span id="adminNotifQrOrders" class="notification-badge" style="display:none">0</span></a>
-            <a href="#" class="sidebar-link" onclick="return showTab('roomOrders', this)">&#x1F6CF;&#xFE0F; Room Orders <span id="adminNotifRoomOrders" class="notification-badge" style="display:none">0</span></a>
-            <a href="#" class="sidebar-link" onclick="return showTab('orders', this)">&#x1F6F5; Delivery Orders <span id="adminNotifOrders" class="notification-badge" style="display:none">0</span></a>
+            <h3 class="first">Operations</h3>
+            <a href="#" class="sidebar-link active" onclick="return showTab('dashboard', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-dashboard"/></svg>Dashboard</a>
+            <a href="#" class="sidebar-link" onclick="return showTab('reservations', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-reservations"/></svg>Reservations <span id="adminNotifReservations" class="notification-badge" style="display:none">0</span></a>
+            <a href="#" class="sidebar-link" onclick="return showTab('qrOrders', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-qrOrders"/></svg>QR Table Orders <span id="adminNotifQrOrders" class="notification-badge" style="display:none">0</span></a>
+            <a href="#" class="sidebar-link" onclick="return showTab('roomOrders', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-roomOrders"/></svg>Room Orders <span id="adminNotifRoomOrders" class="notification-badge" style="display:none">0</span></a>
+            <a href="#" class="sidebar-link" onclick="return showTab('orders', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-orders"/></svg>Delivery Orders <span id="adminNotifOrders" class="notification-badge" style="display:none">0</span></a>
 
-            <h3>BILLING</h3>
-            <a href="#" class="sidebar-link" onclick="return showTab('tableBills', this)">&#x1F37D;&#xFE0F; Dine In</a>
-            <a href="#" class="sidebar-link" onclick="return showTab('swimTickets', this)">&#x1F3CA; Swimming Tickets</a>
-            <a href="#" class="sidebar-link" onclick="return showTab('outsideOrder', this)">&#x1F6D2; Outside Order</a>
-            <a href="#" class="sidebar-link" onclick="return showTab('otherServices', this)">&#x2728; Other Services</a>
+            <h3>Billing</h3>
+            <a href="#" class="sidebar-link" onclick="return showTab('tableBills', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-tableBills"/></svg>Dine In</a>
+            <a href="#" class="sidebar-link" onclick="return showTab('swimTickets', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-swimTickets"/></svg>Swimming Tickets</a>
+            <a href="#" class="sidebar-link" onclick="return showTab('outsideOrder', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-outsideOrder"/></svg>Outside Order</a>
+            <a href="#" class="sidebar-link" onclick="return showTab('otherServices', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-otherServices"/></svg>Other Services</a>
 
-            <h3>INVENTORY</h3>
-            <a href="#" class="sidebar-link" onclick="return showTab('menuItems', this)">&#x1F37D;&#xFE0F; Menu Items</a>
-            <a href="#" class="sidebar-link" onclick="return showTab('stock', this)">&#x1F4E6; Stock Management <span id="adminNotifStock" class="notification-badge" style="display:none;background:var(--danger)">0</span></a>
+            <h3>Inventory</h3>
+            <a href="#" class="sidebar-link" onclick="return showTab('menuItems', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-menuItems"/></svg>Menu Items</a>
+            <a href="#" class="sidebar-link" onclick="return showTab('stock', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-stock"/></svg>Stock Management <span id="adminNotifStock" class="notification-badge" style="display:none;background:var(--danger)">0</span></a>
 
-            <h3>REPORTS</h3>
-            <a href="#" class="sidebar-link" onclick="return showTab('dailySales', this)">&#x1F4CA; Daily Sales</a>
-            <a href="#" class="sidebar-link" onclick="return showTab('expenses', this)">&#x1F4B8; Daily Expenses</a>
+            <h3>Reports</h3>
+            <a href="#" class="sidebar-link" onclick="return showTab('dailySales', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-dailySales"/></svg>Daily Sales</a>
+            <a href="#" class="sidebar-link" onclick="return showTab('expenses', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-expenses"/></svg>Daily Expenses</a>
 
-            <h3>PEOPLE</h3>
-            <a href="#" class="sidebar-link" onclick="return showTab('guests', this)">&#x1F465; Guest Management</a>
-            <a href="#" class="sidebar-link" onclick="return showTab('staff', this)">&#x1F4BC; Staff Management</a>
-            <a href="#" class="sidebar-link" onclick="return showTab('ledger', this)">&#x1F4B0; Staff &amp; Owner Ledger</a>
-            <a href="#" class="sidebar-link" onclick="return showTab('loyalty', this)">&#x2B50; Loyalty &amp; Rewards</a>
-            <a href="#" class="sidebar-link" onclick="return showTab('reviews', this)">&#x1F4AC; Reviews &amp; Ratings</a>
+            <h3>People</h3>
+            <a href="#" class="sidebar-link" onclick="return showTab('guests', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-guests"/></svg>Guest Management</a>
+            <a href="#" class="sidebar-link" onclick="return showTab('staff', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-staff"/></svg>Staff Management</a>
+            <a href="#" class="sidebar-link" onclick="return showTab('ledger', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-ledger"/></svg>Staff &amp; Owner Ledger</a>
+            <a href="#" class="sidebar-link" onclick="return showTab('loyalty', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-loyalty"/></svg>Loyalty &amp; Rewards</a>
+            <a href="#" class="sidebar-link" onclick="return showTab('reviews', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-reviews"/></svg>Reviews &amp; Ratings</a>
 
-            <h3>SYSTEM</h3>
-            <a href="#" class="sidebar-link" onclick="return showTab('auditLog', this)">&#x1F50D; Audit Log</a>
-            <a href="#" class="sidebar-link" onclick="return showTab('settings', this)">&#x2699;&#xFE0F; Settings</a>
-            <a href="#" class="sidebar-link" onclick="return showTab('backup', this)">&#x1F4BE; Backup &amp; Storage <span id="adminNotifBackup" class="notification-badge" style="display:none;background:var(--danger)">!</span></a>
+            <h3>System</h3>
+            <a href="#" class="sidebar-link" onclick="return showTab('auditLog', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-auditLog"/></svg>Audit Log</a>
+            <a href="#" class="sidebar-link" onclick="return showTab('settings', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-settings"/></svg>Settings</a>
+            <a href="#" class="sidebar-link" onclick="return showTab('backup', this)"><svg class="sb-ico" aria-hidden="true"><use href="#ico-backup"/></svg>Backup &amp; Storage <span id="adminNotifBackup" class="notification-badge" style="display:none;background:var(--danger)">!</span></a>
+            <a href="index.html" class="sidebar-link sidebar-site-link"><svg class="sb-ico" aria-hidden="true"><use href="#ico-website"/></svg>View website</a>
         </aside>
 
         <!-- Content -->
@@ -872,10 +1182,10 @@
                         <div id="dashDateLine" class="dash-date-line"></div>
                     </div>
                     <div class="dash-header-actions">
-                        <button id="dashEnableAlertsBtn" onclick="_requestOrderNotifPermission()" class="dash-hdr-btn dash-hdr-blue" style="display:none">&#x1F514; Enable Desktop Alerts</button>
-                        <button onclick="openAppDownload()" class="dash-hdr-btn dash-hdr-green">&#x1F4F2; Staff App</button>
-                        <button onclick="showQR()" class="dash-hdr-btn dash-hdr-blue">&#x1F4F7; QR Code</button>
-                        <button onclick="showTab('dailySales')" class="dash-hdr-btn dash-hdr-green">&#x1F4C8; Sales Report</button>
+                        <button id="dashEnableAlertsBtn" onclick="_requestOrderNotifPermission()" class="dash-hdr-btn dash-hdr-blue" style="display:none">Enable Desktop Alerts</button>
+                        <button onclick="openAppDownload()" class="dash-hdr-btn dash-hdr-green">Staff App</button>
+                        <button onclick="showQR()" class="dash-hdr-btn dash-hdr-blue">QR Code</button>
+                        <button onclick="showTab('dailySales')" class="dash-hdr-btn dash-hdr-green">Sales Report</button>
                     </div>
                 </div>
 
@@ -1409,7 +1719,7 @@
             <!-- ORDERS TAB -->
             <!-- QR TABLE ORDERS TAB -->
             <div class="admin-tab" id="tab-qrOrders">
-                <h2 class="admin-section-title">&#x1F4F1; QR Table Orders</h2>
+                <h2 class="admin-section-title">QR Table Orders</h2>
 
                 <!-- Menu QR Code Card -->
                 <div class="admin-card" style="margin-bottom:20px">
@@ -1580,7 +1890,7 @@
 
             <!-- ROOM ORDERS TAB -->
             <div class="admin-tab" id="tab-roomOrders">
-                <h2 class="admin-section-title">&#x1F6CF;&#xFE0F; Room Orders</h2>
+                <h2 class="admin-section-title">Room Orders</h2>
 
                 <!-- Stats -->
                 <div class="admin-stats" style="margin-bottom:20px">
@@ -1737,7 +2047,7 @@
 
             <!-- DELIVERY ORDERS TAB -->
             <div class="admin-tab" id="tab-orders">
-                <h2 class="admin-section-title">&#x1F6F5; Delivery Orders</h2>
+                <h2 class="admin-section-title">Delivery Orders</h2>
                 <div class="admin-card">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px">
                         <h3 style="margin:0">Online Delivery Orders</h3>
@@ -1749,7 +2059,7 @@
 
             <!-- TABLE BILLS TAB -->
             <div class="admin-tab" id="tab-tableBills">
-                <h2 class="admin-section-title">&#x1F37D;&#xFE0F; Dine In</h2>
+                <h2 class="admin-section-title">Dine In</h2>
 
                 <div class="admin-card" style="padding:12px 16px;margin-bottom:16px">
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
@@ -1827,7 +2137,7 @@
 
             <!-- SWIMMING TICKETS TAB -->
             <div class="admin-tab" id="tab-swimTickets">
-                <h2 class="admin-section-title">&#x1F3CA; Swimming Tickets</h2>
+                <h2 class="admin-section-title">Swimming Tickets</h2>
                 <div class="admin-two-col" style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start">
 
                     <!-- Issue Ticket + Pool Food -->
@@ -1943,7 +2253,7 @@
 
             <!-- OUTSIDE / COUNTER ORDER TAB -->
             <div class="admin-tab" id="tab-outsideOrder">
-                <h2 class="admin-section-title">&#x1F6D2; Outside / Counter Order</h2>
+                <h2 class="admin-section-title">Outside / Counter Order</h2>
                 <div class="admin-two-col" style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start">
 
                     <!-- Order form -->
@@ -2031,7 +2341,7 @@
                  same central Daily Sales ledger as every other department
                  via a configurable department dropdown. -->
             <div class="admin-tab" id="tab-otherServices">
-                <h2 class="admin-section-title">&#x2728; Other Services</h2>
+                <h2 class="admin-section-title">Other Services</h2>
                 <div class="admin-two-col" style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start">
 
                     <!-- LEFT: New bill form -->
@@ -2089,7 +2399,7 @@
 
             <!-- STOCK MANAGEMENT TAB -->
             <div class="admin-tab" id="tab-stock">
-                <h2 class="admin-section-title">&#x1F4E6; Stock Management</h2>
+                <h2 class="admin-section-title">Stock Management</h2>
 
                 <!-- Summary stats -->
                 <div class="admin-stats" style="margin-bottom:20px">
@@ -2226,7 +2536,7 @@
 
             <!-- DAILY SALES TAB -->
             <div class="admin-tab" id="tab-dailySales">
-                <h2 class="admin-section-title">&#x1F4CA; Daily Sales Report</h2>
+                <h2 class="admin-section-title">Daily Sales Report</h2>
 
                 <!-- Date range presets + filters -->
                 <div class="admin-card" style="margin-bottom:20px">
@@ -2365,7 +2675,7 @@
 
             <!-- DAILY EXPENSES TAB -->
             <div class="admin-tab" id="tab-expenses">
-                <h2 class="admin-section-title">&#x1F4B8; Daily Expenses</h2>
+                <h2 class="admin-section-title">Daily Expenses</h2>
 
                 <!-- Add Expense -->
                 <div class="admin-card" style="margin-bottom:20px">
@@ -2453,7 +2763,7 @@
 
             <!-- GUESTS TAB -->
             <div class="admin-tab" id="tab-guests">
-                <h2 class="admin-section-title">&#x1F465; Guest Management</h2>
+                <h2 class="admin-section-title">Guest Management</h2>
 
                 <!-- Guest stats -->
                 <div class="admin-stats" style="margin-bottom:20px">
@@ -2602,7 +2912,7 @@
 
             <!-- STAFF MANAGEMENT TAB -->
             <div class="admin-tab" id="tab-staff">
-                <h2 class="admin-section-title">&#x1F4BC; Staff Management</h2>
+                <h2 class="admin-section-title">Staff Management</h2>
 
                 <!-- Sub-tab switcher -->
                 <div class="staff-subtab-bar">
@@ -2901,7 +3211,7 @@
 
             <!-- STAFF & OWNER LEDGER TAB -->
             <div class="admin-tab" id="tab-ledger">
-                <h2 class="admin-section-title">&#x1F4B0; Staff &amp; Owner Ledger</h2>
+                <h2 class="admin-section-title">Staff &amp; Owner Ledger</h2>
                 <p style="color:var(--mid);font-size:0.88rem;margin:-8px 0 18px">Track advances, salary payments, and withdrawals for every staff member and the owner &mdash; a simple running account balance per person.</p>
 
                 <div style="display:flex;justify-content:flex-end;margin-bottom:16px">
@@ -2951,7 +3261,7 @@
 
             <!-- EMAIL & SMS SETTINGS TAB -->
             <div class="admin-tab" id="tab-settings">
-                <h2 class="admin-section-title">&#x2699;&#xFE0F; Email &amp; WhatsApp Settings</h2>
+                <h2 class="admin-section-title">Email &amp; WhatsApp Settings</h2>
 
                 <!-- EmailJS Setup -->
                 <div class="admin-card" style="margin-bottom:20px">
@@ -3095,7 +3405,7 @@
 
             <!-- ==================== LOYALTY & REWARDS TAB ==================== -->
             <div class="admin-tab" id="tab-loyalty">
-                <h2 class="admin-section-title">&#x2B50; Loyalty &amp; Rewards</h2>
+                <h2 class="admin-section-title">Loyalty &amp; Rewards</h2>
 
                 <div class="admin-card" style="margin-bottom:20px">
                     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px">
@@ -3160,7 +3470,7 @@
 
             <!-- ==================== REVIEWS & RATINGS TAB ==================== -->
             <div class="admin-tab" id="tab-reviews">
-                <h2 class="admin-section-title">&#x1F4AC; Reviews &amp; Ratings</h2>
+                <h2 class="admin-section-title">Reviews &amp; Ratings</h2>
 
                 <div class="review-stats-bar" id="reviewStatsBar">
                     <div style="text-align:center">
@@ -3186,7 +3496,7 @@
 
             <!-- ==================== BACKUP & STORAGE TAB ==================== -->
             <div class="admin-tab" id="tab-backup">
-                <h2 class="admin-section-title">&#x1F4BE; Backup &amp; Storage</h2>
+                <h2 class="admin-section-title">Backup &amp; Storage</h2>
 
                 <div class="admin-card">
                     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
@@ -3240,7 +3550,7 @@
 
             <!-- ==================== AUDIT LOG TAB ==================== -->
             <div class="admin-tab" id="tab-auditLog">
-                <h2 class="admin-section-title">&#x1F50D; Audit Log</h2>
+                <h2 class="admin-section-title">Audit Log</h2>
 
                 <div class="admin-card">
                     <div class="audit-filter-bar">
@@ -3601,7 +3911,7 @@ function applyRoleRestrictions() {
     /* Update hero label */
     var heroTitle = document.getElementById('adminHeroTitle');
     var heroSub   = document.getElementById('adminHeroSub');
-    if (heroTitle) heroTitle.textContent = currentRole === 'owner' ? '👑 Owner Panel' : '🔐 Admin Panel';
+    if (heroTitle) heroTitle.textContent = 'Taaza Resort';
     if (heroSub) {
         var roleLabel = currentRole === 'owner' ? 'Owner' : (currentStaffType === 'manager' ? 'Manager' : 'Staff');
         heroSub.innerHTML = 'Logged in as <strong>' + esc(currentStaffName || roleLabel) + '</strong> (' + roleLabel + ')' +
