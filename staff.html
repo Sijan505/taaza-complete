@@ -6,7 +6,7 @@
 <title>Taaza Staff</title>
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="/staff.webmanifest">
-<meta name="theme-color" content="#0a2219">
+<meta name="theme-color" content="#173A2E">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Taaza Staff">
@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="/images/app/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700;800&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
   /* Theme "Jade & Champagne": deep emerald, champagne gold, warm paper. */
@@ -350,6 +350,122 @@ body{background:var(--ivory) radial-gradient(120% 60% at 100% 0%,rgba(201,160,90
 .mini .tx span{display:block;font-size:.78rem;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mini .rt{text-align:right;font-weight:800;font-size:.9rem}
 .mini .rt small{display:block;font-size:.7rem;color:var(--ink-3);font-weight:600}
+
+/* =================== THEME: Marigold & Pine (2026-12) ===================
+   Matches the admin panel. Look only: colours, type, radii, shadows.
+   Pine for structure, leaf for money and "free", marigold for the one
+   thing to tap next, and the prayer-flag band along the top. */
+:root{
+  --forest-900:#0F271F; --forest-800:#173A2E; --forest-700:#173A2E; --forest-600:#22503F; --forest-400:#6E9484;
+  --pine:#173A2E; --leaf:#2E7D57; --leaf-bg:#EAF4EE; --paper:#F4F6F3; --line-c:#DCE3DD; --line-s:#E9EEEA;
+  --marigold:#E8A33D; --marigold-bg:#FDF4E3;
+  --gold:#E8A33D; --gold-2:#F3C77A; --gold-soft:#FDF4E3;
+  --ivory:#F4F6F3; --ink:#15241D; --ink-2:#55655D; --ink-3:#8A978F;
+  --line:#DCE3DD; --amber:#B26B0B; --amber-bg:#FDF4E3; --red:#C0392B; --ok:#2E7D57;
+  --r-lg:16px; --r-md:12px; --r-sm:10px;
+  --shadow:none; --shadow-lg:0 24px 60px rgba(21,36,29,.22);
+  --flag:linear-gradient(90deg,#2B6CB0 0 20%,#F4F6F3 20% 40%,#C0392B 40% 60%,#2E7D57 60% 80%,#E8B53D 80% 100%);
+}
+body,button,input,textarea,select{font-family:'Schibsted Grotesk',system-ui,-apple-system,sans-serif}
+body{background:var(--paper)}
+#login h1,.tb-title h2,.tcard .num,.rcard .num,.sec-h,.sheet h3,.dash-h h3,.chipx b{font-family:'Schibsted Grotesk',system-ui,sans-serif;letter-spacing:-.02em}
+
+/* Login */
+#login{background:var(--pine)}
+#login:before{content:'';position:absolute;left:0;right:0;top:0;height:calc(4px + var(--safe-t));background:var(--flag)}
+#login .logo{box-shadow:0 0 0 4px rgba(255,255,255,.12)}
+#login h1{font-weight:800;font-size:1.8rem}
+.login-card{background:#fff;border:0;border-radius:16px;backdrop-filter:none;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.login-card input{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.login-card input:focus{border-color:var(--leaf);box-shadow:0 0 0 4px rgba(46,125,87,.15)}
+.login-err{color:var(--red)}
+
+/* Primary "do it" buttons: solid marigold, dark text */
+.btn-gold,.newbk,.acts button.gold,.cartbar,.toast.alert{background:var(--marigold);color:var(--ink);box-shadow:none}
+.btn-gold{border-radius:12px;font-weight:700;letter-spacing:0}
+.cartbar{border-radius:14px;box-shadow:0 12px 28px rgba(21,36,29,.18)}
+.cartbar .cnt{background:var(--pine)}
+
+/* Top bar: flat pine with the prayer-flag band */
+.topbar{background:var(--pine);border-radius:0;box-shadow:none;padding-top:calc(17px + var(--safe-t))}
+.topbar:before{content:'';position:absolute;left:0;right:0;top:0;height:calc(3px + var(--safe-t));background:var(--flag)}
+.tb-title small{color:rgba(255,255,255,.65);text-transform:none;letter-spacing:0;font-size:.8rem;font-weight:600}
+.tb-title h2{font-size:1.4rem;font-weight:800}
+.tb-back{border-radius:10px}
+.chip-user{border-color:rgba(255,255,255,.18)}
+.avatar{background:var(--marigold);color:var(--ink)}
+.seg{background:rgba(0,0,0,.2);border:0;border-radius:12px}
+.seg button{border-radius:9px}
+.seg button.on{background:#fff;color:var(--pine);box-shadow:none}
+.search input,.datebar input{box-shadow:none;border-radius:12px}
+.datebar button{border-radius:12px;border:1px solid rgba(255,255,255,.22);background:transparent}
+.billbox{border-radius:12px}
+
+/* Home summary tiles inside the top bar */
+.pulse button{border-radius:12px;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12)}
+.pulse span{text-transform:none;letter-spacing:0;font-size:.74rem;font-weight:600;color:rgba(255,255,255,.7)}
+.pulse .bar i{background:var(--marigold)}
+
+/* Cards: white, hairline, flat */
+.stat,.item,.bill-c,.res-c,.card,.feed .o,.sum,.line,.qa button,.mini,.dl,.cat,.typeseg{background:#fff;border:1px solid var(--line);box-shadow:none}
+.stat span,.tcard .lbl,.rcard .lbl,.fsec,.money span,.chipx span{text-transform:none;letter-spacing:0}
+.stat span{font-size:.78rem;font-weight:500;color:var(--ink-2)}
+.fsec{font-size:.82rem;color:var(--ink-2);font-weight:700}
+.feed .o,.bill-c{border-left:4px solid var(--leaf)}
+.feed .o.room,.res-c{border-left:4px solid var(--marigold)}
+.bill-c.refunded,.res-c.out{border-left-color:var(--ink-3)}
+.pill{text-transform:none;letter-spacing:0;font-size:.74rem;font-weight:700;background:var(--marigold-bg);color:#8A5208}
+.pill.st-pending{background:var(--marigold-bg);color:#8A5208} .pill.st-preparing{background:#EAF1F8;color:#2E6DA4} .pill.st-served{background:var(--leaf-bg);color:var(--leaf)}
+
+/* Tables and rooms: free = white, in use = pine, waiting for payment = marigold tint */
+.tcard,.rcard,.chipx{border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:none}
+.tcard .lbl,.rcard .lbl{font-size:.74rem;font-weight:600}
+.tcard .num,.rcard .num{font-weight:800}
+.tcard.busy,.rcard.occ,.chipx.busy{background:var(--pine);border-color:var(--pine);box-shadow:none}
+.tcard.busy .state,.tcard.busy .amt,.rcard.occ .state,.chipx.busy span{color:#F3C77A}
+.tcard.bill,.chipx.bill{background:var(--marigold-bg);border:1px solid #F3D29B;box-shadow:none;color:#6B3F05}
+.rcard.resv,.chipx.resv{background:#fff;border:1.5px solid #F3D29B}
+.rcard.over,.chipx.over{background:var(--red);border-color:var(--red)}
+.tcard .plus{background:var(--leaf-bg);color:var(--leaf)}
+.tcard.busy .plus{background:rgba(255,255,255,.14);color:#fff}
+
+/* Menu and ordering */
+.cats{background:var(--paper)}
+.cat{border-radius:999px;color:var(--ink-2)}
+.cat.on{background:var(--pine);border-color:var(--pine);color:#fff}
+.sec-h,.dash-h h3{color:var(--ink);font-weight:800;font-size:1.05rem}
+.dash-h button{color:var(--leaf)}
+.item .emo,.mini .ic,.qa .ic{background:var(--paper);border-radius:10px}
+.qa .ic.g{background:var(--pine)}
+.item .nm span,.eb-hit .pr{color:var(--leaf)}
+.item.picked{box-shadow:0 0 0 2px var(--leaf)}
+.add,.step,.btn,.acts button.pri,.typeseg button.on{background:var(--pine);border-radius:10px}
+.acts button{border-radius:10px;color:var(--pine);border:1px solid var(--line)}
+.btn.soft,.bill-edit{background:var(--leaf-bg);color:var(--pine);border:1px solid #A9D3BB}
+.money div{background:var(--pine);box-shadow:none;border-radius:12px}
+.money b{color:#fff}
+.money span{color:rgba(255,255,255,.7);font-size:.76rem;font-weight:600}
+
+/* Forms */
+.fld input,.fld select,.fld textarea,.eb-search,.eb-row input,.sheet textarea{border:1px solid var(--line);border-radius:10px}
+.fld input:focus,.fld select:focus,.fld textarea:focus,.eb-search:focus,.eb-row input:focus,.sheet textarea:focus{border-color:var(--leaf);box-shadow:0 0 0 3px rgba(46,125,87,.14)}
+.sheet{background:var(--paper);border-radius:20px 20px 0 0}
+
+/* Bottom bar: white, line icons, marigold marker on the current page */
+.nav{left:0;right:0;bottom:0;height:calc(var(--nav-h) + var(--safe-b));padding:0 0 var(--safe-b);border-radius:0;
+  background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none;border:0;border-top:1px solid var(--line);box-shadow:none}
+.nav button{color:var(--ink-3);font-weight:600}
+.nav button i{display:flex;align-items:center;justify-content:center;padding:4px 14px;border-radius:999px}
+.nav button i svg{width:22px;height:22px}
+.nav button.on{color:var(--pine);font-weight:700}
+.nav button.on i{background:var(--leaf-bg);color:var(--leaf)}
+.nav button.on:before{content:'';position:absolute;top:0;left:30%;right:30%;height:3px;border-radius:0 0 3px 3px;background:var(--marigold)}
+.badge{box-shadow:0 0 0 2px #fff}
+#app{padding-bottom:calc(var(--nav-h) + var(--safe-b) + 14px)}
+.cartbar{bottom:calc(var(--nav-h) + var(--safe-b) + 10px)}
+.toast{background:var(--pine);border-radius:12px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -376,11 +492,11 @@ body{background:var(--ivory) radial-gradient(120% 60% at 100% 0%,rgba(201,160,90
 <div id="toastHost"></div>
 
 <nav class="nav hidden" id="nav">
-  <button data-go="home" onclick="go('home')"><i>🏠</i>Home</button>
-  <button data-go="tables" onclick="go('tables')"><i>🍽️</i>Tables</button>
-  <button data-go="live" onclick="go('live')"><i>🔔</i>Live<span class="badge hidden" id="liveBadge">0</span></button>
-  <button data-go="rooms" onclick="go('rooms')"><i>🛏️</i>Rooms</button>
-  <button data-go="bills" onclick="go('bills')"><i>🧾</i>Bills</button>
+  <button data-go="home" onclick="go('home')"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.5L12 3.5l8.5 7V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1z"/></svg></i>Home</button>
+  <button data-go="tables" onclick="go('tables')"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 21V3c-2.2 1.2-3.5 3.6-3.5 7v3H17"/></svg></i>Tables</button>
+  <button data-go="live" onclick="go('live')"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9M10 20a2 2 0 0 0 4 0"/></svg></i>Live<span class="badge hidden" id="liveBadge">0</span></button>
+  <button data-go="rooms" onclick="go('rooms')"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19V6M3 13h18v6M21 13v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="10.5" r="2"/></svg></i>Rooms</button>
+  <button data-go="bills" onclick="go('bills')"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 11.5h6M9 15h3"/></svg></i>Bills</button>
 </nav>
 
 <script src="/js/staff-config.js?v=1"></script>
