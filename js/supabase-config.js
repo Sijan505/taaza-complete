@@ -9,5 +9,9 @@
 
 var TAAZA_SUPABASE_CONFIG = {
   url:     "https://dcdftsusvuifxpibhrcs.supabase.co",
-  anonKey: "sb_publishable_5lFoNdwkZlO_aDBVwcEZXQ_TjWJDFCz"
+  anonKey: "sb_publishable_5lFoNdwkZlO_aDBVwcEZXQ_TjWJDFCz",
+  // Databases whose data was fully copied into this one and verified
+  // identical (tools/migrate-db.mjs). A device whose data came from one
+  // of these is treated as already in sync — no "new database" prompt.
+  migratedFrom: ["https://xjgarkitgwdyxzwewqyy.supabase.co"]
 };

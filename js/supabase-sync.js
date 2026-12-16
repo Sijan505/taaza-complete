@@ -538,7 +538,10 @@
     (function () {
       var stored = null;
       try { stored = localStorage.getItem(DATA_SOURCE_KEY); } catch (e) {}
-      if (!stored) {
+      var migrated = window.TAAZA_SUPABASE_CONFIG.migratedFrom || [];
+      if (!stored || migrated.indexOf(stored) !== -1) {
+        // First run, or this device's data came from a database that was
+        // copied into this one in full: nothing to protect, carry on.
         try { _origSetItem.call(localStorage, DATA_SOURCE_KEY, _currentSource); } catch (e) {}
       } else if (stored !== _currentSource) {
         _hydrationBlocked = true;
