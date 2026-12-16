@@ -8,6 +8,6 @@
 // 4. Paste them below
 
 var TAAZA_SUPABASE_CONFIG = {
-  url:     "https://xjgarkitgwdyxzwewqyy.supabase.co",
-  anonKey: "sb_publishable_25K-OxMYUIA1rJ3eispsgQ_X61rTd9S"
+  url:     "https://dcdftsusvuifxpibhrcs.supabase.co",
+  anonKey: "sb_publishable_5lFoNdwkZlO_aDBVwcEZXQ_TjWJDFCz"
 };

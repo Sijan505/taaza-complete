@@ -11,13 +11,13 @@
  * Supabase (orders, tables, sales) is never cached here: live data
  * always goes straight to the database.
  */
-var CACHE = 'taaza-staff-v3';
+var CACHE = 'taaza-staff-v4';
 var IS_STAFF = /\/staff$/.test(self.registration.scope.replace(/\/$/, ''));
 var PRECACHE = IS_STAFF
-  ? ['/staff', '/js/staff-config.js?v=1', '/js/supabase-config.js?v=2', '/js/supabase-sync.js?v=5',
+  ? ['/staff', '/js/staff-config.js?v=1', '/js/supabase-config.js?v=3', '/js/supabase-sync.js?v=5',
      '/images/app/icon-192.png', '/images/logo-dark.png']
   : ['/admin', '/css/style.css', '/js/script.js?v=2', '/js/weather.js?v=2', '/js/staff-config.js?v=1',
-     '/js/supabase-config.js?v=2', '/js/supabase-sync.js?v=5', '/images/logo-dark.png', '/images/app/icon-192.png'];
+     '/js/supabase-config.js?v=3', '/js/supabase-sync.js?v=5', '/images/logo-dark.png', '/images/app/icon-192.png'];
 var HOME = IS_STAFF ? '/staff' : '/admin';
 
 /* Cross-origin hosts whose files are safe to keep for offline use

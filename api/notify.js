@@ -13,8 +13,8 @@
  */
 const webpush = require('web-push');
 
-const SUPABASE_URL = 'https://xjgarkitgwdyxzwewqyy.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_25K-OxMYUIA1rJ3eispsgQ_X61rTd9S'; // public anon key, same as js/supabase-config.js
+const SUPABASE_URL = 'https://dcdftsusvuifxpibhrcs.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_5lFoNdwkZlO_aDBVwcEZXQ_TjWJDFCz'; // public anon key, same as js/supabase-config.js
 const VAPID_PUBLIC = 'BAjrEUgE62Dtb-pS7Ep_QRN8mustV13WysA-6gVFWmS2RY6QxXacREbTfJuMA212GDSemPUPk75rmzmPlRTSxV4';
 const MAX_AGE_MS = 10 * 60 * 1000;
 

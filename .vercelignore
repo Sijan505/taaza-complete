@@ -7,3 +7,4 @@ taaza-backup-*/
 .env*
 node_modules/
 *.md
+tools/
